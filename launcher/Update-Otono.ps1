@@ -177,6 +177,9 @@ function Apply-Package($archive,$current,$expectedVersion) {
     }
     return $m.version
 }
+function Confirm-Update([string]$message) {
+    return [Windows.Forms.MessageBox]::Show($message, 'Otono updates', 'YesNo', 'Question') -eq 'Yes'
+}
 function Online-Update($current) {
     [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
     $headers=@{'User-Agent'='Otono-v95-launcher';Accept='application/vnd.github+json'}
@@ -191,7 +194,8 @@ function Online-Update($current) {
     $url="https://github.com/$repo/releases/download/$latest/$assetName"
     if ($asset[0].browser_download_url -cne $url -or $asset[0].digest -notmatch '^sha256:([0-9a-f]{64})$') { throw 'The official patch or its SHA-256 checksum is unavailable.' }
     $digest=$Matches[1]
-    if ([Windows.Forms.MessageBox]::Show("Update Otono $current to $latest? Your saved characters, game assets and config are kept.","Otono updates",'YesNo','Question') -ne 'Yes') { return }
+    $confirmation = "Update Otono $current to ${latest}? Your saved characters, game assets and config are kept."
+    if (!(Confirm-Update $confirmation)) { return }
     Require-Stopped
     $temp=[IO.Path]::GetTempFileName()
     try {

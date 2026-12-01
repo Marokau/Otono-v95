@@ -64,3 +64,8 @@ Added a read-only NPC catalogue through `@monsterbook` and the Otono command gui
 Added default-1 QUEST_EXP_RATE and PQ_EXP_RATE, independently of monster EXP_RATE. Native quest actions and explicit quest/tutorial script awards scale at their source. Implemented PQ stage/completion and reward-screen EXP scale separately. Overflow saturates, base rewards remain unchanged, and @rates reports all three categories.
 
 The launcher/server startup adds either missing config key at 1 without rewriting existing settings. Checks cover custom values, comments, quoted keys, Unicode encoding and repeated startup. The publication Java suite passed 88 tests. A separate process confirmed independent 7x monster, 4x quest and 3x PQ rates. Human client review accepted the catalogue, scrolling and fixed ground-coin presentation. Release patch application and saved-state preservation are checked on disposable baseline installations before publication.
+
+
+## v0.3.2 · Online updater confirmation
+
+The online confirmation interpolated `$latest?`, which Windows PowerShell treats as a single variable name. Strict mode raised an error before the update downloaded or applied. The message now uses `${latest}?`. Earlier update tests covered local package application and release metadata, but not this online confirmation branch. Added an online-path regression that intercepts UI dialogs in a disposable install, exercising the real release lookup and complete download/apply path. Older installs require one bootstrap replacement to reach the fixed updater. No gameplay changes are included.
