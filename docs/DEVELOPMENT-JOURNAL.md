@@ -55,3 +55,12 @@ The launcher gained an inline guide, clearer status text, and a more compact lay
 The GM level command could leave EXP from the old level displayed on the bar. Changing the level now resets EXP and sends the new level and EXP together.
 
 The interim advancement guide uses the native stat-grant routine for missing paths. Client checks covered first-job Thief and early Dual Blade, including 62 unspent SP at level 30 under current rules when leveled through the normal routine. Later advancement awards and quest-dependent skill unlocks still need auditing.
+
+
+## v0.3.1 · Monster Book and independent EXP rewards
+
+Added a read-only NPC catalogue through `@monsterbook` and the Otono command guide. It identifies living map monster types, keeps same-name template IDs separate, resolves linked native sprite frames, shows template stats and lists server-configured rewards on one scrollable page with item icons and a fixed ground meso coin. Quest and map conditions remain visible. These tables are not represented as an independently verified official drop list.
+
+Added default-1 QUEST_EXP_RATE and PQ_EXP_RATE, independently of monster EXP_RATE. Native quest actions and explicit quest/tutorial script awards scale at their source. Implemented PQ stage/completion and reward-screen EXP scale separately. Overflow saturates, base rewards remain unchanged, and @rates reports all three categories.
+
+The launcher/server startup adds either missing config key at 1 without rewriting existing settings. Checks cover custom values, comments, quoted keys, Unicode encoding and repeated startup. The publication Java suite passed 88 tests. A separate process confirmed independent 7x monster, 4x quest and 3x PQ rates. Human client review accepted the catalogue, scrolling and fixed ground-coin presentation. Release patch application and saved-state preservation are checked on disposable baseline installations before publication.

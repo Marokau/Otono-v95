@@ -44,3 +44,8 @@ The [development journal](docs/DEVELOPMENT-JOURNAL.md) records gameplay and clie
 - [iw2d/Kinoko client](https://github.com/iw2d/kinoko_client)
 
 Upstream notices and native dependency licenses remain with their source. This repository starts its own Git history at the clean setup checkpoint.
+
+
+## Monster Book and EXP settings
+
+Use `@monsterbook` to identify nearby monster types, search names or IDs, and inspect sprites, stats and server-configured drops. `QUEST_EXP_RATE` and `PQ_EXP_RATE` independently adjust quest and PQ reward EXP and default to 1. See [the Monster Book guide](docs/MONSTERBOOK.md).

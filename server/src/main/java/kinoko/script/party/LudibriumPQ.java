@@ -44,7 +44,7 @@ public final class LudibriumPQ extends ScriptHandler {
   int map=switch(stage){case 1->STAGE_1;case 2->STAGE_2;case 3->STAGE_3;case 4->STAGE_4;case 5->STAGE_5;default->BOSS;};
   Field field=instance.getFieldStorage().getFieldById(map).orElseThrow();field.setObjectState("gate",0);
   field.broadcastPacket(FieldEffectPacket.screen("quest/party/clear"));field.broadcastPacket(FieldEffectPacket.sound("Party1/Clear"));
-  for(User member:members(instance)){member.addExp(100);member.write(MessagePacket.incExp(100,0,true,true));}
+  for(User member:members(instance)){member.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));member.write(MessagePacket.incExp(kinoko.server.ServerConfig.applyPqExpRate(100),0,true,true));}
   notice(instance,"LPQ: Stage "+stageLabel(map)+" is clear. Enter the opened door when ready.");
  }
  static String stageLabel(int field){return switch(field){case STAGE_1->"One";case BOX_STAGE->"Two";case STAGE_2->"Three";case STAGE_3->"Four";case STAGE_4->"Five";case STAGE_5->"Six";default->"Boss";};}
@@ -153,7 +153,7 @@ public final class LudibriumPQ extends ScriptHandler {
   user.getField().blowWeather(RED_SIGN_WEATHER,"You have collected "+total+" Passes.",5);
   if(total==10&&!value(instance,"box_gate").equals("1")){
    instance.setVariable("box_gate","1");user.getField().setObjectState("gate",0);user.getField().broadcastPacket(FieldEffectPacket.screen("quest/party/clear"));user.getField().broadcastPacket(FieldEffectPacket.sound("Party1/Clear"));
-   for(User member:members(instance)){member.addExp(100);member.write(MessagePacket.incExp(100,0,true,true));}
+   for(User member:members(instance)){member.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));member.write(MessagePacket.incExp(kinoko.server.ServerConfig.applyPqExpRate(100),0,true,true));}
    notice(instance,"LPQ: Stage Two is clear. Enter the opened door when ready.");
   }return true;
  }
@@ -245,7 +245,7 @@ public final class LudibriumPQ extends ScriptHandler {
   synchronized(instance){
    if(value(instance,key).isEmpty()){
     instance.setVariable(key,"1");
-    sm.addExp(CLEAR_EXP);
+    sm.addExp(kinoko.server.ServerConfig.applyPqExpRate(CLEAR_EXP));
    }
   }
   sm.warp(EXIT);

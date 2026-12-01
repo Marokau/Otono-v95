@@ -127,7 +127,7 @@ public final class HenesysPQ extends ScriptHandler {
                 if (sm.removeItem(MOON_BUNNYS_RICE_CAKE, 10)) {
                     sm.broadcastScreenEffect("quest/party/clear");
                     sm.broadcastSoundEffect("Party1/Clear");
-                    sm.addExpAll(1600);
+                    sm.addExpAll(kinoko.server.ServerConfig.applyPqExpRate(1600));
                     sm.setInstanceVariable("clear", "1");
                     sm.sayBoth("Mmmm... this is delicious. Please come see me next time for more #b#t4001101##k, Have a good trip!");
                     sm.partyWarp(910010100, "st00"); // Hidden Street : Shortcut

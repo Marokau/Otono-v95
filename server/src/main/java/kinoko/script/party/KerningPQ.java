@@ -260,7 +260,7 @@ public final class KerningPQ extends ScriptHandler {
                 }
                 // Stage clear
                 sm.setInstanceVariable("stage4_gate", "1");
-                sm.addExpAll(100);
+                sm.addExpAll(kinoko.server.ServerConfig.applyPqExpRate(100));
                 sm.broadcastScreenEffect("quest/party/clear");
                 sm.broadcastSoundEffect("Party1/Clear");
                 sm.setObjectState("gate", 0);
@@ -304,7 +304,7 @@ public final class KerningPQ extends ScriptHandler {
             }
             // Persist before showing dialogue: cancelling a conversation must not consume passes twice.
             sm.setInstanceVariable("stage1_gate", "1");
-            sm.addExpAll(100);
+            sm.addExpAll(kinoko.server.ServerConfig.applyPqExpRate(100));
             sm.broadcastScreenEffect("quest/party/clear");
             sm.broadcastSoundEffect("Party1/Clear");
             sm.setObjectState("gate", 0);
@@ -395,8 +395,8 @@ public final class KerningPQ extends ScriptHandler {
             mob.getField().broadcastPacket(kinoko.packet.field.FieldEffectPacket.screen("quest/party/clear"));
             mob.getField().broadcastPacket(kinoko.packet.field.FieldEffectPacket.sound("Party1/Clear"));
             for (User member : instance.getUsers()) {
-                member.addExp(100);
-                member.write(MessagePacket.incExp(100, 0, true, true));
+                member.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));
+                member.write(MessagePacket.incExp(kinoko.server.ServerConfig.applyPqExpRate(100), 0, true, true));
                 member.write(WvsContext.scriptProgressMessage("Stage Four is clear. Proceed through the portal to King Slime."));
             }
         }

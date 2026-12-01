@@ -14,7 +14,7 @@ import java.util.Comparator;
 
 /** A reference menu only: choosing an entry never executes its command. */
 public final class CommandGuide extends ScriptHandler {
-    private static final List<String> OTONO_COMMANDS = List.of("help", "aio", "rates", "wherelevel");
+    private static final List<String> OTONO_COMMANDS = List.of("help", "aio", "rates", "wherelevel", "monsterbook");
 
     @Script("otono_commands")
     public static void commandGuide(ScriptManager sm) {

@@ -50,7 +50,7 @@ public final class ResistanceQuest extends ScriptHandler {
         sm.sayNext("I should actually be a Thief job instructor, but I've taken this position since the Resistance doesn't train thieves. It's the same as why #p2151000#, who should be a Warrior Job Instructor, is in charge of education.");
         sm.sayNext("In any case, since I'm in charge of missions, you'll be seeing me more often than even #p2151001#, your job instructor. Now, let's drive those Black Wings out of our territory.");
         sm.setQRValue(QuestRecordType.ResistanceFirstMission, "1");
-        sm.addExp(20);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(20));
         sm.forceCompleteQuest(23107);
     }
 
@@ -61,7 +61,7 @@ public final class ResistanceQuest extends ScriptHandler {
         sm.sayNext("I should actually be a Thief job instructor, but I've taken this position since the Resistance doesn't train thieves. It's the same as why #p2151000#, who should be a Warrior Job Instructor, is in charge of education.");
         sm.sayNext("In any case, since I'm in charge of missions, you'll be seeing me more often than even #p2151002#, your job instructor. Now, let's drive those Black Wings out of our territory.");
         sm.setQRValue(QuestRecordType.ResistanceFirstMission, "1");
-        sm.addExp(20);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(20));
         sm.forceCompleteQuest(23108);
     }
 
@@ -72,7 +72,7 @@ public final class ResistanceQuest extends ScriptHandler {
         sm.sayNext("I should actually be a Thief job instructor, but I've taken this position since the Resistance doesn't train thieves. It's the same as why #p2151000#, who should be a Warrior Job Instructor, is in charge of education.");
         sm.sayNext("In any case, since I'm in charge of missions, you'll be seeing me more often than even #p2151004#, your job instructor. Now, let's drive those Black Wings out of our territory.");
         sm.setQRValue(QuestRecordType.ResistanceFirstMission, "1");
-        sm.addExp(20);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(20));
         sm.forceCompleteQuest(23109);
     }
 
@@ -106,7 +106,7 @@ public final class ResistanceQuest extends ScriptHandler {
         sm.sayBoth("Hmm, I see. Well, if a job instructor recommended you, I will put my trust in you as well. I apologize for my late introduction. I am the #bHead Security Officer#k in charge of the royal family's security. As you can see, I am currently in charge of security over this temporary housing and the key figures inside. We're not in the best of situations, but nevertheless, let me welcome you to the Mushking Empire.");
         sm.removeItem(4032375);
         sm.forceCompleteQuest(2345);
-        sm.addExp(1200);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(1200));
     }
 
     @Script("q23127s")

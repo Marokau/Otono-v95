@@ -1,6 +1,8 @@
 WORLD_NAME: Otono
 COMMAND_PREFIX: "@"
 EXP_RATE: 1                 # Monster-kill EXP, including the existing party bonus. Does not multiply quest rewards.
+QUEST_EXP_RATE: 1           # Quest reward EXP, including scripted quest/tutorial awards. Independent of EXP_RATE.
+PQ_EXP_RATE: 1              # PQ stage/completion reward EXP. Monster kills still use EXP_RATE.
 MESO_RATE: 1                 # Amount of mesos in monster drops.
 
 DROP_RATE: 1                 # Ordinary monster item drop chance. Quest-linked drops keep their original chance.

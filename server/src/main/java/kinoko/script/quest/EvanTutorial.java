@@ -429,7 +429,7 @@ public final class EvanTutorial extends ScriptHandler {
         sm.sayNext("Hey, Evan. You up? What's with the dark circles under your eyes? Didn't sleep well? Huh? A strange dream? What was it about? Whoa? A dream about a dragon?");
         sm.sayBoth("Muahahahahaha, a dragon? Are you serious? I don't know how to interpret dreams, but that sounds like a good one! Did you see a dog in your dream, too? Hahaha!\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 20 exp");
         sm.forceCompleteQuest(22000);
-        sm.addExp(20);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(20));
         sm.sayImage(List.of("UI/tutorial/evan/2/0"));
     }
 
@@ -482,7 +482,7 @@ public final class EvanTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(60);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(60));
         sm.forceCompleteQuest(22002);
         sm.sayImage(List.of("UI/tutorial/evan/4/0"));
     }
@@ -530,7 +530,7 @@ public final class EvanTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(210);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(210));
         sm.forceCompleteQuest(22004);
         sm.sayNext("Here. I made this new chair from the wooden boards I had left over after fixing the fence. It may not seem like much, but it's sturdy. I'm sure it'll come in handy.");
         sm.sayImage(List.of("UI/tutorial/evan/7/0"));
@@ -545,7 +545,7 @@ public final class EvanTutorial extends ScriptHandler {
             sm.sayNext("Are you sure you have the Egg with you?");
             return;
         }
-        sm.addExp(360);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(360));
         sm.forceCompleteQuest(22007);
         sm.sayImage(List.of("UI/tutorial/evan/9/0"));
     }
@@ -594,7 +594,7 @@ public final class EvanTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(910);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(910));
         sm.forceCompleteQuest(22008);
         sm.sayNext("#bThis is a weapon that Magicians use. It's a Wand#k. You probably won't really need it, but it'll make you look important if you carry it around. Hahahahaha.");
         sm.sayPrev("Anyway, the Foxes have increased, right? How weird is that? Why are they growing day by day? We should really look into it and get to the bottom of this.");

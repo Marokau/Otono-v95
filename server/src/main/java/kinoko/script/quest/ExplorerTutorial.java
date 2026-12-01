@@ -474,7 +474,7 @@ public final class ExplorerTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(10);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(10));
         sm.forceCompleteQuest(1021);
     }
 }

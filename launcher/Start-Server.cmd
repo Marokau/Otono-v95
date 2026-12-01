@@ -19,6 +19,8 @@ set "OTONO_CONFIG=%~dp0..\config.yaml"
 set "SERVER_HOST=127.0.0.1"
 set "CENTRAL_HOST=127.0.0.1"
 if /i "%~1"=="--check" exit /b 0
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Sync-Config.ps1"
+if errorlevel 1 goto failed
 cd /d "%~dp0..\server"
 java -Xmx2g -jar target\server.jar
 set "SERVER_EXIT=%ERRORLEVEL%"

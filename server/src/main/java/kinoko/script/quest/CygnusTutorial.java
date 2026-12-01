@@ -195,7 +195,7 @@ public final class CygnusTutorial extends ScriptHandler {
         // Welcome to Ereve (20010 - end)
         sm.sayNext("Are you the Noblesse my brother Kimu sent? Nice to meet you! I'm Kizan. I'll give you the reward Kimu asked me to give you. Remember, you can check your Inventory by pressing the #bI key#k. Red potions help you recover HP, and blue ones help recover MP. It's a good idea to learn how to use them beforehand so you'll be ready with them when you're in danger. \r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0# \r\n\r\n#v2000020# 5 #t2000020# \r\n#v2000021# 5 #t2000021# \r\n\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 15 exp");
         if (sm.addItems((List.of(Tuple.of(2000020, 5), Tuple.of(2000021, 5))))) {
-            sm.addExp(15);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(15));
             sm.forceCompleteQuest(20010);
             sm.write(UserLocal.tutorMsg(3, 4000));
         } else {
@@ -222,7 +222,7 @@ public final class CygnusTutorial extends ScriptHandler {
         sm.sayNext("Ah, it seems like you've successfully hunted a #o100120#. Pretty simple, right? Regular Attacks may be easy to use, but they are pretty weak. Don't worry, though. #p1102006# will teach you how to use more powerful skills. Wait, let me give you a well-deserved quest reward before you go.");
         sm.sayBoth("This equipment is for Noblesses. It's much cooler than what you're wearing right now, isn't it? Follow the arrows to your left to meet my younger brother #b#p1102006##k. How about you change into your new Noblesse outfit before you go? \r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0# \r\n#i1002869# #t1002869# - 1 \r\n#i1052177# #t1052177# - 1 \r\n\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 31 exp");
         if (sm.addItems(List.of(Tuple.of(1002869, 1), Tuple.of(1052177, 1)))) {
-            sm.addExp(31);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(31));
             sm.forceCompleteQuest(20011);
             sm.write(UserLocal.tutorMsg(6, 4000));
         } else {
@@ -248,7 +248,7 @@ public final class CygnusTutorial extends ScriptHandler {
         // How Well Do You Know Your Skills? (20012 - end)
         sm.sayNext("You've successfully defeated the #o100121#s and brought me a #t4000483#. That's very impressive! #bYou earn 3 Skill Points every time you level up, after you officially become a knight, that is. Keep following the arrow to the left, and you'll meet #b#p1102007##k, who will guide you through the next step.\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0# \r\n#fUI/UIWindow2.img/QuestIcon/8/0# 40 exp");
         if (sm.removeItem(4000483, 1)) {
-            sm.addExp(40);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(40));
             sm.forceCompleteQuest(20012);
         }
     }
@@ -279,7 +279,7 @@ public final class CygnusTutorial extends ScriptHandler {
                 sm.removeItem(4032267, 1);
                 sm.removeItem(4032268, 1);
                 sm.addItem(3010060, 1);
-                sm.addExp(95);
+                sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(95));
                 sm.forceCompleteQuest(20013);
                 sm.write(UserLocal.tutorMsg(10, 4000));
             }
@@ -317,7 +317,7 @@ public final class CygnusTutorial extends ScriptHandler {
         sm.sayBoth("This is why the young Empress has decided to take matters into her own hands. She's forming a knighthood of brave Maplers to defeat the Black Mage once and for all. You know what you need to do, right? I'm sure you have an idea since you, yourself, signed up to be a Knight.");
         sm.sayBoth("We have to get stronger so we can defeat the Black Mage if he revives. Our primary goal is to prevent him from destroying Maple World, and you will play a prominent role in that.");
         if (sm.askAccept("That concludes my explanation. Have I answered all your questions? \r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0# \r\n#fUI/UIWindow2.img/QuestIcon/8/0# 380 exp")) {
-            sm.addExp(380);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(380));
             sm.forceCompleteQuest(20016);
             sm.sayNext("I'm glad you're clear about our current situation, but you know, at your current level, you're not even strong enough to face the Black Mage's minions, let alone the Black Mage himself. Not even his minions' minions, as a matter of fact. How will you protect Maple World at your current level?");
             sm.sayBoth("Although you've been accepted into the knighthood, you cannot be recognized as a knight yet. You are not an Official Knight because you're not even a Knight-in-Training. If you remain at your current level, you'll be nothing more than the handyman of #p1101000# Knights.");

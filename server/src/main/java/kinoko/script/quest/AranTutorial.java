@@ -573,7 +573,7 @@ public final class AranTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(16);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(16));
         sm.forceCompleteQuest(21010);
         sm.setFlipSpeaker(true);
         sm.sayBoth("Oh you've leveled up! You may have even received some skill points. In Maple World, you can acquire 3 skill points every time you level up. Press the #bK key#k to view the Skill window.");
@@ -597,7 +597,7 @@ public final class AranTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(35);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(35));
         sm.forceCompleteQuest(21011);
         sm.setPlayerAsSpeaker(true);
         sm.sayNext("#b(Your skills are nowhere close to being hero-like... But a sword? Have you ever even held a sword in your lifetime? You can't remember... How do you even equip it?)");
@@ -633,7 +633,7 @@ public final class AranTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(57);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(57));
         sm.forceCompleteQuest(21012);
         sm.setPlayerAsSpeaker(true);
         sm.sayOk("#b(Even if you're really the hero everyone says you are... What good are you without any skills?)#k");
@@ -664,7 +664,7 @@ public final class AranTutorial extends ScriptHandler {
             sm.sayNext("Please check if your inventory is full or not.");
             return;
         }
-        sm.addExp(95);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(95));
         sm.forceCompleteQuest(21013);
         sm.sayBoth("Here, a fully-assembled chair, just for you! I've always wanted to give you a chair as a gift, because I know a hero can occasionally use some good rest. Tee hee.");
         sm.sayBoth("A hero is not invincible. A hero is a human. I'm sure you will face challenges and even falter at times. But you are a hero because you have what it takes to overcome any obstacles you may encounter.");

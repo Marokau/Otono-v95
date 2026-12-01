@@ -101,7 +101,7 @@ public final class KerningPQRewards {
         var result = rewards.claim(user.getCharacterId(), sm::addItem);
         if (result == InstanceRewards.Claim.GRANTED) {
             if(lpq) LudibriumPQ.recordCompletion(user,instance);
-            else sm.addExp(100);
+            else sm.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));
             user.write(PqRewardPacket.received(rewards.prizes()));
         } else if (result == InstanceRewards.Claim.ALREADY_CLAIMED) {
             user.write(PqRewardPacket.received(rewards.prizes())); // replay UI result, never the inventory grant

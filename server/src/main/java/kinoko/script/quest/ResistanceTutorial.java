@@ -129,7 +129,7 @@ public final class ResistanceTutorial extends ScriptHandler {
         // Cutie (2159015)
         //   Dangerous Hide-and-Seek : Neglected Rocky Mountain (931000001)
         if (!sm.hasQRValue(QuestRecordType.ResistanceHideSeek, "exp3=1")) {
-            sm.addExp(3);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(3));
             sm.addQRValue(QuestRecordType.ResistanceHideSeek, "exp3=1");
             sm.sayNext("Aw shucks. You found me. Wow, you're really good at this game!\r\n\r\n\r\n\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 3 exp");
         } else {
@@ -158,7 +158,7 @@ public final class ResistanceTutorial extends ScriptHandler {
         //   Dangerous Hide-and-Seek : Neglected Rocky Mountain (931000001)
         if (sm.hasQRValue(QuestRecordType.ResistanceHideSeek, "exp1=1") && sm.hasQRValue(QuestRecordType.ResistanceHideSeek, "exp2=1") && sm.hasQRValue(QuestRecordType.ResistanceHideSeek, "exp3=1") && sm.hasQRValue(QuestRecordType.ResistanceHideSeek, "exp4=1")) {
             if (sm.askYesNo("#b(What a suspicious hole. Maybe Von is hiding inside. Peek inside?)#k")) {
-                sm.addExp(35);
+                sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(35));
                 sm.playPortalSE();
                 sm.warp(MAP_LAB1);
             } else {
@@ -220,7 +220,7 @@ public final class ResistanceTutorial extends ScriptHandler {
             sm.sayNext("#b(You tried to hit the vat with all your might, but your hand slipped!)#k");
         }
 
-        sm.addExp(60);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(60));
         sm.warp(MAP_LAB4);
     }
 
@@ -321,7 +321,7 @@ public final class ResistanceTutorial extends ScriptHandler {
         sm.sayBoth("Ah, little youngling, so you wish to fight the Black Wings, do you? Your heart is noble, but there is little you can do to aid our efforts until you reach Lv. 10. Do so, and I will have someone from the Resistance contact you. That's a promise, kiddo. Now, I must be off, but perhaps we will meet again someday!", ScriptMessageParam.FLIP_SPEAKER);
 
         sm.forceCompleteQuest(23007);
-        sm.addExp(90);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(90));
         sm.addItem(2000000, 3);
         sm.addItem(2000003, 3);
         sm.warp(EDELSTEIN, "st00");

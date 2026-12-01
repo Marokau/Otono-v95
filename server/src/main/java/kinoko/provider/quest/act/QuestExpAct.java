@@ -17,8 +17,9 @@ public final class QuestExpAct implements QuestAct {
 
     @Override
     public boolean doAct(User user, int rewardIndex) {
-        user.addExp(exp);
-        user.write(MessagePacket.incExp(exp, 0, true, true));
+        int reward = kinoko.server.ServerConfig.applyQuestExpRate(exp);
+        user.addExp(reward);
+        user.write(MessagePacket.incExp(reward, 0, true, true));
         return true;
     }
 }

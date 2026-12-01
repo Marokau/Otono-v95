@@ -54,7 +54,7 @@ public final class MushroomCastle extends ScriptHandler {
     public static void q2314e(ScriptManager sm) {
         sm.sayOk("I see that you have thoroughly investigated the barrier in the Mushroom Forest. What was it like?");
         sm.forceCompleteQuest(2314);
-        sm.addExp(1650);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(1650));
         sm.sayOk("So I see it wasn't an ordinary barrier by any means. Great work! If it weren't for your help, we wouldn't have had a clue.");
     }
 
@@ -216,7 +216,7 @@ public final class MushroomCastle extends ScriptHandler {
         // Mushroom Castle : Security Room (106021010)
         sm.forceCompleteQuest(2335);
         sm.message("Quest Complete: Eliminate the Minions");
-        sm.addExp(1200);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(1200));
     }
 
     @Script("find_james")
@@ -235,7 +235,7 @@ public final class MushroomCastle extends ScriptHandler {
         sm.setNpcAction(1300008, "out");
         sm.sayBoth("What? My brother sent you here? Whew... I'm safe now. Thank you so much.");
         sm.forceCompleteQuest(2325);
-        sm.addExp(800);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(800));
     }
 
     @Script("q2327s")
@@ -247,7 +247,7 @@ public final class MushroomCastle extends ScriptHandler {
         sm.sayNext("Thank you so much. Let me put on this disguise before we start.");
         sm.setNpcAction(1300008, "hat");
         sm.forceCompleteQuest(2327);
-        sm.addExp(800);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(800));
     }
 
     @Script("TD_MC_keycheck")
@@ -383,7 +383,7 @@ public final class MushroomCastle extends ScriptHandler {
         // Mushroom Castle : Wedding Hall (106021609)
         if (sm.hasQuestStarted(2332)) {
             sm.forceCompleteQuest(2332);
-            sm.addExp(800);
+            sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(800));
             sm.scriptProgressMessage("<Where is Violetta?> Quest Complete 1/1");
         }
     }
@@ -432,7 +432,7 @@ public final class MushroomCastle extends ScriptHandler {
         sm.sayBoth("You mark my words. This isn't over between us!", ScriptMessageParam.SPEAKER_ON_RIGHT);
         sm.forceCompleteQuest(2333);
         //sm.addItem(4032386, 1); //You get both items afterwards
-        sm.addExp(3000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(3000));
         sm.warp(106021700);
     }
 
@@ -444,7 +444,7 @@ public final class MushroomCastle extends ScriptHandler {
         sm.sayBoth("I see...\r\n#b(Wow, how pretty could she be?)", ScriptMessageParam.PLAYER_AS_SPEAKER);
 
         sm.forceCompleteQuest(2334);
-        sm.addExp(1000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(1000));
         sm.setNpcAction(1300002, "face");
 
         sm.sayBoth("#b(What the--)", ScriptMessageParam.PLAYER_AS_SPEAKER);

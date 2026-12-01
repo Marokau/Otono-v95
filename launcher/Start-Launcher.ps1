@@ -8,6 +8,7 @@ if ([IO.File]::Exists($updateLock)) {
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'bin/update-pending.json')) {
     throw 'An Otono update was interrupted. Run launcher/Check-for-Updates.cmd to recover before playing.'
 }
+& (Join-Path $PSScriptRoot 'Sync-Config.ps1')
 $launcherDirectory = $PSScriptRoot
 $source = Join-Path $launcherDirectory 'OtonoLauncher.cs'
 $outputDirectory = Join-Path $launcherDirectory 'bin'

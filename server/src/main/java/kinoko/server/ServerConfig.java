@@ -13,6 +13,8 @@ public final class ServerConfig {
     public static final boolean AUTO_CREATE_ACCOUNT = Settings.get("AUTO_CREATE_ACCOUNT", true);
     public static final boolean REQUIRE_SECONDARY_PASSWORD = Settings.get("REQUIRE_SECONDARY_PASSWORD", true);
     public static final int EXP_RATE = Settings.range("EXP_RATE", 1, 1, Integer.MAX_VALUE);
+    public static final int QUEST_EXP_RATE = Settings.range("QUEST_EXP_RATE", 1, 1, Integer.MAX_VALUE);
+    public static final int PQ_EXP_RATE = Settings.range("PQ_EXP_RATE", 1, 1, Integer.MAX_VALUE);
     public static final int DROP_RATE = Settings.range("DROP_RATE", 1, 1, Integer.MAX_VALUE);
     public static final int BOSS_DROP_RATE = Settings.range("BOSS_DROP_RATE", 1, 1, Integer.MAX_VALUE);
     public static final int MESO_RATE = Settings.range("MESO_RATE", 1, 1, Integer.MAX_VALUE);
@@ -51,6 +53,10 @@ public final class ServerConfig {
     public static int applyExpRate(int exp) {
         return scaleExp(exp, EXP_RATE);
     }
+
+    public static int applyQuestExpRate(int exp) { return scaleExp(exp, QUEST_EXP_RATE); }
+
+    public static int applyPqExpRate(int exp) { return scaleExp(exp, PQ_EXP_RATE); }
 
     static int scaleExp(int exp, int rate) {
         return exp <= 0 ? exp : (int) Math.min((long) exp * rate, Integer.MAX_VALUE);

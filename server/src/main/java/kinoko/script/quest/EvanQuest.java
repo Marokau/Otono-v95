@@ -991,7 +991,7 @@ public final class EvanQuest extends ScriptHandler {
             return;
         }
         sm.forceStartQuest(22507);
-        sm.addExp(810);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(810));
         sm.sayNext("Hehehe, alrighty then, master. Let's get to it!");
         sm.setPlayerAsSpeaker(true);
         sm.sayBoth("#b(I'm still a bit confused, but I guess I'm bound to Mir, the Dragon. Perhaps we'll go on an adventure together, like he said.)");
@@ -1107,7 +1107,7 @@ public final class EvanQuest extends ScriptHandler {
             return;
         }
         sm.forceCompleteQuest(22536);
-        sm.addExp(8000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(8000));
         sm.sayNext("I'll investigate the burglar you're looking for, so keep yourself available as much as possible! I'll reach out when I get to the bottom of this!");
         sm.sayBoth("Just keep training or whatever it is you do until I contact you, okay?");
     }
@@ -1153,7 +1153,7 @@ public final class EvanQuest extends ScriptHandler {
         }
         sm.forceCompleteQuest(22546);
         sm.removeItem(4161050);
-        sm.addExp(12000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(12000));
         sm.sayNext("There are lots of books about dragons here in our #b#m101000003##k but there aren't any other books regarding Onyx Dragons in particular. If a new book about the dragons ever crosses our library, I'll let you know immediately.");
         sm.sayBoth("Oh, by the way, I have a friend in #b#m240000000##k named #b#p2081000##k of the Halflingers. I'll ask and see if he knows anything about Onyx Dragons.");
         sm.sayBoth("I hear Onyx Dragons are covered in dark, clear scales and have golden horns. Your little lizard has golden horns, but doesn't have the dark, clear scales.");
@@ -1221,7 +1221,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.sayBoth("I wish you'd consider leaving him here in #b#m240000000##k but I know you won't... And I know he wouldn't stay. I wonder, though, are there other Onyx Dragons still out there? With this marvelous revelation... We can't give up! With the help of #b#p1032001##k, we will find other Onyx Dragons, I'm sure of it!");
         sm.sayBoth("I'll send word if I discover anything.\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 17000 exp\r\n#fUI/UIWindow2.img/QuestIcon/10/0# 1 sp");
         sm.forceCompleteQuest(22564);
-        sm.addExp(17000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(17000));
         sm.getUser().getCharacterStat().getSp().addSp(JobConstants.getJobLevel(2212), 2); // Have to make sure the SP is being given to the correct job
         sm.getUser().write(WvsContext.statChanged(Stat.SP, sm.getUser().getCharacterStat().getSp(), false));
     }
@@ -1238,7 +1238,7 @@ public final class EvanQuest extends ScriptHandler {
             return;
         }
         sm.forceCompleteQuest(22565);
-        sm.addExp(20000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(20000));
         sm.getUser().getCharacterStat().getSp().addSp(JobConstants.getJobLevel(2212), 2); // Have to make sure the SP is being given to the correct job
         sm.getUser().write(WvsContext.statChanged(Stat.SP, sm.getUser().getCharacterStat().getSp(), false));
         sm.sayOk("All right, then! We'll give that #b#p1032001##k, or whatever his name is, time to find out more. In the meantime, let's train and get even stronger! Let's become heroes! Let's go help people!");
@@ -1252,7 +1252,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.sayOk("#bAlright, just got to put these back here and replace the brick...#k\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 22500 exp\r\n#fUI/UIWindow2.img/QuestIcon/10/0# 1 sp");
         sm.forceCompleteQuest(22567);
         sm.removeItem(4032468);
-        sm.addExp(22500);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(22500));
         sm.getUser().getCharacterStat().getSp().addSp(JobConstants.getJobLevel(2212), 1); // Have to make sure the SP is being given to the correct job
         sm.getUser().write(WvsContext.statChanged(Stat.SP, sm.getUser().getCharacterStat().getSp(), false));
         sm.sayNext("#bPhew! I thought the mission would be easy since I'm a temporary member and all, but it was tough! It's so exciting being part of this secret organization!");
@@ -1339,7 +1339,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.getUser().write(WvsContext.statChanged(Stat.SP, sm.getUser().getCharacterStat().getSp(), false));
         sm.setPlayerAsSpeaker(true);
         sm.sayOk("#bBut I'm sure there's a reason for it. It's for a good cause, but... I'll ask about it next time. Yeah, I'll just ask what the organization is really about when I'm given my next mission.");
-        sm.addExp(30000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(30000));
     }
 
     @Script("q22581s")
@@ -1386,7 +1386,7 @@ public final class EvanQuest extends ScriptHandler {
         }
         sm.forceCompleteQuest(22582);
         sm.removeItem(4000594);
-        sm.addExp(50000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(50000));
         sm.sayNext("Heh heh heh... This should be plenty for us to carry out our plans...");
         sm.setPlayerAsSpeaker(true);
         sm.sayBoth("#bLook, I have a question to ask...");
@@ -1428,7 +1428,7 @@ public final class EvanQuest extends ScriptHandler {
             return;
         }
         sm.forceCompleteQuest(22585);
-        sm.addExp(50000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(50000));
         sm.getUser().getCharacterStat().getSp().addSp(JobConstants.getJobLevel(2214), 1);
         sm.getUser().write(WvsContext.statChanged(Stat.SP, sm.getUser().getCharacterStat().getSp(), false));
         sm.sayOk("So, the Black Wings... I don't want to be suspicious of them, but I can't help it...");
@@ -1484,7 +1484,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.setPlayerAsSpeaker(false);
         sm.sayBoth("Huh? How did you know about that?\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 65000 exp");
         sm.forceCompleteQuest(22593);
-        sm.addExp(65000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(65000));
         sm.sayNext("Yes, it was quite a dilemma for us when the #b#o4230105#s started growing like crazy#k! Thankfully, someone that was passing by did some investigating on our behalf and we were able to resolve the issue, but boy, it was a BIG deal!");
         sm.sayBoth("Why are you making that face? We've already resolved the issue so you don't need to worry about it.");
     }
@@ -1510,7 +1510,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.setPlayerAsSpeaker(false);
         sm.sayBoth("There is an old treasure that's been kept hidden in #m211000000# for a very long time. I can't tell you anything more. It is something that must not get lost. Don't ask me anymore questions about it.\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 65000 exp");
         sm.forceCompleteQuest(22594);
-        sm.addExp(65000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(65000));
         sm.sayOk("No need to look so glum. It's not like YOU stole the treasure or helped steal the treasure. #rIt's true our security has become weaker lately#k but we just need to be more watchful, that's all.");
     }
 
@@ -1524,7 +1524,7 @@ public final class EvanQuest extends ScriptHandler {
         sm.sayBoth("Huh? What? #b#o9300390##k?");
         sm.sayBoth("Shhhh! How do you know about the #b#o9300390##k? I'm an undercover guard watching over the secret Safe, so that's how I know about it. Uhm, erm... Okay. I'll tell you about #b#o9300390##k.\r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0#\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 65000 exp");
         sm.forceCompleteQuest(22595);
-        sm.addExp(65000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(65000));
         sm.sayNext("#b#o9300390##k was vandalized by someone some time ago and broke as a result. #bNo one was watching the secret Safe at the time and so a burglar came in and stole the treasure.#k No one knows what kind of a treasure it was, but... It's a BIG deal...");
         sm.sayBoth("Uh... Why are you making such a scary face? Please remember, this issue must be kept a secret so please watch what you say!");
     }

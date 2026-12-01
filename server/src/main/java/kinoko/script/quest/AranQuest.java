@@ -135,7 +135,7 @@ public final class AranQuest extends ScriptHandler {
             return;
         }
         sm.addSkill(21000000, 0, 10); // Combo Ability
-        sm.addExp(2000);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(2000));
         sm.forceCompleteQuest(21703);
         sm.sayNext("(You remembered the #bCombo Ability#k skill! You were skeptical of the training at first, since the old man suffers from Alzheimer's and all, but boy, was it effective!)", ScriptMessageParam.PLAYER_AS_SPEAKER);
         sm.sayPrev("Now report back to #p1201000#. I know she'll be ecstatic when she sees the progress you've made!");
@@ -149,7 +149,7 @@ public final class AranQuest extends ScriptHandler {
         if (!sm.askAccept("That's great! Honestly, though, I think it has less to do with the method of #p1202006#'s training and more to do with your body remembering its old abilities. #bI'm sure your body will remember more skills as you continue to train#k!  \r\n\r\n#fUI/UIWindow2.img/QuestIcon/8/0# 500 exp")) {
             return;
         }
-        sm.addExp(500);
+        sm.addExp(kinoko.server.ServerConfig.applyQuestExpRate(500));
         sm.forceCompleteQuest(21704);
     }
 }

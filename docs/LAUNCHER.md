@@ -41,3 +41,6 @@ Close the game and server, then choose **Check for Updates**. The launcher check
 For the first update from v0.2.1, extract the release's **Otono-v95-Updater.zip** into the existing Otono folder and run **launcher/Check-for-Updates.cmd**. Future installations have the button. SQLite saves, config.yaml, installed game assets and personal additions are outside the patch. A conflicting local edit stops the update before installation. If interrupted, run the same updater to recover before playing.
 
 For maintainers, run **python launcher/packaging/build-patch.py v0.2.1 v0.3.0 OUTPUT_FOLDER** in the publication checkout after tagging the reviewed release. It builds the JAR from the target tag and creates the patch and bootstrap ZIPs. Attach both assets before marking the release latest. Generate a separate patch for each supported starting version.
+
+
+Starting with v0.3.1, launcher/server startup adds missing QUEST_EXP_RATE and PQ_EXP_RATE keys to an existing config.yaml at 1. Existing keys, comments and encoding are preserved. The update patch still excludes config.yaml and saved databases.

@@ -80,9 +80,16 @@ public final class AdminCommands {
         ScriptDispatcher.startNpcScript(user, user, "aio_shop", 9000000);
     }
 
-    @Command(value = "rates", description = "Shows the current monster EXP rate.")
+    @Command(value = "monsterbook", description = "Browses monsters in this map, monster IDs, stats and server-configured drops.")
+    public static void monsterBook(User user, String[] args) {
+        if(user.isAutomated())return;
+        if(user.hasDialog()){user.write(MessagePacket.system("Close the current dialog first."));return;}
+        ScriptDispatcher.startNpcScript(user,user,"otono_monsterbook",9000000);
+    }
+
+    @Command(value = "rates", description = "Shows the monster, quest and PQ EXP rates.")
     public static void rates(User user, String[] args) {
-        user.write(MessagePacket.system("Monster EXP rate: %dx. Change EXP_RATE in config.yaml and restart to adjust it.", ServerConfig.EXP_RATE));
+        user.write(MessagePacket.system("EXP rates: monsters %dx, quests %dx, PQ rewards %dx. Edit config.yaml and restart to adjust them.", ServerConfig.EXP_RATE, ServerConfig.QUEST_EXP_RATE, ServerConfig.PQ_EXP_RATE));
     }
     @Command(value = "test", description = "Runs the server's development test command.")
     public static void test(User user, String[] args) {
