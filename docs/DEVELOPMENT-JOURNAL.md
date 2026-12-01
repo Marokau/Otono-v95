@@ -57,15 +57,12 @@ The GM level command could leave EXP from the old level displayed on the bar. Ch
 The interim advancement guide uses the native stat-grant routine for missing paths. Client checks covered first-job Thief and early Dual Blade, including 62 unspent SP at level 30 under current rules when leveled through the normal routine. Later advancement awards and quest-dependent skill unlocks still need auditing.
 
 
-## v0.3.1 · Monster Book and independent EXP rewards
+## v0.3.1 · Monster Book, reward rates and launcher updates
 
-Added a read-only NPC catalogue through `@monsterbook` and the Otono command guide. It identifies living map monster types, keeps same-name template IDs separate, resolves linked native sprite frames, shows template stats and lists server-configured rewards on one scrollable page with item icons and a fixed ground meso coin. Quest and map conditions remain visible. These tables are not represented as an independently verified official drop list.
+Added the read-only Monster Book with current-map IDs, name/ID search, linked native sprites, stats and one scrollable configured-drop list with item icons, the fixed meso coin and quest/map requirements. Human review accepted its presentation. The lists are server data, not a claim of official drop-table accuracy.
 
-Added default-1 QUEST_EXP_RATE and PQ_EXP_RATE, independently of monster EXP_RATE. Native quest actions and explicit quest/tutorial script awards scale at their source. Implemented PQ stage/completion and reward-screen EXP scale separately. Overflow saturates, base rewards remain unchanged, and @rates reports all three categories.
+Added independent default-1 quest and PQ reward multipliers. Monster-kill EXP remains separate. The publication Java suite passed 88 tests; separate 7x/4x/3x monster/quest/PQ checks passed. Configuration migration preserves existing values, comments, quoted keys and encoding, and adds missing keys once.
 
-The launcher/server startup adds either missing config key at 1 without rewriting existing settings. Checks cover custom values, comments, quoted keys, Unicode encoding and repeated startup. The publication Java suite passed 88 tests. A separate process confirmed independent 7x monster, 4x quest and 3x PQ rates. Human client review accepted the catalogue, scrolling and fixed ground-coin presentation. Release patch application and saved-state preservation are checked on disposable baseline installations before publication.
+The updater now uses one complete, checksum-verified release payload for every supported installation. It preserves saves, game archives, config and unrelated folders, backs up replaced managed files, journals file changes for recovery and installs the version marker last. It checks the actual JAR hash before reporting an installation current, allowing stale-build repair. The original online confirmation used an ambiguous PowerShell variable immediately followed by a question mark; explicit variable delimiters fix that error. The v0.3.0 transition therefore requires one launcher-file replacement, while later upgrades use the normal Check for Updates button.
 
-
-## v0.3.2 · Online updater confirmation
-
-The online confirmation interpolated `$latest?`, which Windows PowerShell treats as a single variable name. Strict mode raised an error before the update downloaded or applied. The message now uses `${latest}?`. Earlier update tests covered local package application and release metadata, but not this online confirmation branch. Added an online-path regression that intercepts UI dialogs in a disposable install, exercising the real release lookup and complete download/apply path. Older installs require one bootstrap replacement to reach the fixed updater. No gameplay changes are included.
+Updater verification uses disposable release snapshots with real SQLite files, customized configuration and edited documentation. GitHub transport and UI are replaced for reproducible future-version tests; real path validation, manifests, hashes, installation and backups remain active. Client gameplay remains unchanged by the updater work.

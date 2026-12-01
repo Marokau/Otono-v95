@@ -49,3 +49,8 @@ Upstream notices and native dependency licenses remain with their source. This r
 ## Monster Book and EXP settings
 
 Use `@monsterbook` to identify nearby monster types, search names or IDs, and inspect sprites, stats and server-configured drops. `QUEST_EXP_RATE` and `PQ_EXP_RATE` independently adjust quest and PQ reward EXP and default to 1. See [the Monster Book guide](docs/MONSTERBOOK.md).
+
+
+## Updating
+
+For the one-time transition from v0.3.0, extract **Otono-v95-Launcher-Update.zip** into your Otono folder, replacing its two launcher files. Then click **Check for Updates**. After v0.3.1, use that button for future releases; the latest complete update is downloaded automatically. Saved characters, installed game archives and config values are preserved. See [v0.3.1 instructions](docs/v0.3.1.md).
