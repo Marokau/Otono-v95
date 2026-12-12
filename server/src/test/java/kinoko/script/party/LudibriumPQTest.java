@@ -22,16 +22,21 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Native LPQ content fixture. Positions/damage are test inputs, not an autonomous crew run. */
 class LudibriumPQTest {
  final List<byte[]> observedMoves=new java.util.concurrent.CopyOnWriteArrayList<>();
+ final List<byte[]> gauges=new java.util.concurrent.CopyOnWriteArrayList<>();
  final List<String> dialogue=new ArrayList<>();
+ final List<String> prizeNotices=new java.util.concurrent.CopyOnWriteArrayList<>();
  Instance instance;InstanceFieldStorage storage;Field lobby,exit;List<User> party;Map<Integer,Integer> menu=new HashMap<>();
  @BeforeAll static void providers(){MapProvider.initialize();ItemProvider.initialize();MobProvider.initialize();SkillProvider.initialize();NpcProvider.initialize();ReactorProvider.initialize();RewardProvider.initialize();QuestProvider.initialize();EtcProvider.initialize();StringProvider.initialize();}
- @BeforeEach void setup(){
-  instance=new Instance(23001,LudibriumPQ.EXIT,null,Instant.now().plusSeconds(LudibriumPQ.TIME_LIMIT));
+ @BeforeEach void setup(TestInfo info){
+  boolean lab=info.getTestMethod().orElseThrow().getName().equals("alisharLabSkipsStagesWithoutRewards");
+  var node = lab ? new kinoko.server.node.ChannelServerNode(0,0) : null;
+  if(lab)try{var f=node.getClass().getDeclaredField("centralClientFuture"); f.setAccessible(true);f.set(node,new io.netty.channel.DefaultChannelPromise(new io.netty.channel.embedded.EmbeddedChannel()));}catch(ReflectiveOperationException e){throw new AssertionError(e);}
+  instance=new Instance(23001,LudibriumPQ.EXIT,node,Instant.now().plusSeconds(LudibriumPQ.TIME_LIMIT));
   storage=InstanceFieldStorage.from(instance,LudibriumPQ.MAPS.stream().map(id->MapProvider.getMapInfo(id).orElseThrow()).toList());instance.setFieldStorage(storage);
   lobby=new Field(null,MapProvider.getMapInfo(LudibriumPQ.LOBBY).orElseThrow());exit=new Field(null,MapProvider.getMapInfo(LudibriumPQ.EXIT).orElseThrow());party=new ArrayList<>();
   for(int i=0;i<3;i++){
-   var data=KpqCrewPreparation.create(10+i,50+i,"LpqTest"+i,KpqCrewPreparation.Role.SWORD);data.getCharacterStat().setLevel((short)30);
-   var client=new Client(null,new CrewChannel(i==0?packet->{if(packet.getHeader()==kinoko.server.header.OutHeader.MobMove) observedMoves.add(packet.getData());}:null));var user=new User(client,data);client.setUser(user);user.setPartyInfo(new PartyInfo(73,i,i==0));user.setField(lobby);lobby.getUserPool().addUser(user);party.add(user);
+   var data=KpqCrewPreparation.create(10+i,50+i,lab&&i==0?"RaidFixture":"LpqTest"+i,KpqCrewPreparation.Role.SWORD);data.getCharacterStat().setLevel((short)30);
+   var client=new Client(node,new CrewChannel(i==0?packet->{if(packet.getHeader()==kinoko.server.header.OutHeader.MobMove) observedMoves.add(packet.getData()); if (packet.getHeader()==kinoko.server.header.OutHeader.FieldEffect && packet.getData()[2]==5) gauges.add(packet.getData()); String raw=new String(packet.getData(),java.nio.charset.StandardCharsets.ISO_8859_1); if(raw.contains("Your box: "))prizeNotices.add(raw);}:null),lab&&i>0);var user=new User(client,data);client.setUser(user);user.setPartyInfo(new PartyInfo(73,i,i==0));user.setField(lobby);lobby.getUserPool().addUser(user);party.add(user);
   }
  }
  @AfterEach void cleanup(){storage.clear();lobby.getFieldEventFuture().cancel(true);exit.getFieldEventFuture().cancel(true);for(var u:party)((CrewChannel)u.getClient().getChannel()).finishAndReleaseAll();}
@@ -65,13 +70,19 @@ class LudibriumPQTest {
   move(observer,LudibriumPQ.BOSS);
   var boss=field.getMobPool().getByTemplateId(9300012).orElseThrow();
   assertSame(observer,boss.getController());
+  var tag=new NioBufferInPacket(boss.lpqAlisharHpTag().getData());
+  tag.decodeShort();assertEquals(5,tag.decodeByte());assertEquals(9300012,tag.decodeInt());
+  assertEquals(55000,tag.decodeInt());assertEquals(55000,tag.decodeInt());assertEquals(1,tag.decodeByte());assertEquals(5,tag.decodeByte());
   var client=new Client(null,new CrewChannel(null),true);
   var data=KpqCrewPreparation.create(92,93,"LpqTarget",KpqCrewPreparation.Role.SWORD);
   var bot=new User(client,data);client.setUser(bot);party.add(bot);
   bot.setPartyInfo(new PartyInfo(73,3,false));bot.setField(field);
+  bot.getCharacterStat().setMaxHp(2000);bot.getCharacterStat().setHp(2000);
   bot.setX(boss.getX()+160);bot.setY(boss.getY());field.getUserPool().addUser(bot);
   observer.setX(boss.getX()+900);observer.setY(boss.getY());
   boss.damage(bot,1,0);
+  assertFalse(gauges.isEmpty());var damaged=new NioBufferInPacket(gauges.getLast());
+  damaged.decodeShort();damaged.decodeByte();assertEquals(9300012,damaged.decodeInt());assertEquals(54999,damaged.decodeInt());
   assertSame(bot,boss.getController());
   // A late packet from the former controller must not take back ownership.
   var oid=java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(boss.getId()).array();
@@ -91,8 +102,49 @@ class LudibriumPQTest {
   long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(4);
   while(bot.getHp()==before && System.nanoTime()<deadline)Thread.sleep(25);
   assertTrue(bot.getHp()<before,"Alishar's delayed magic attack must hit the bot while the observer stays out of range");
+  for(var skill:boss.getTemplate().getSkills())boss.setSkillOnCooltime(skill,Instant.MAX);
+  // Restore the target to attack range after the real hit can knock it back.
+  bot.getCharacterStat().setHp(2000);
+  bot.setX(boss.getX()+100);bot.setY(boss.getY());
+  int afterPrimary=boss.getMp(), movePackets=observedMoves.size();
+  int x=boss.getX(), y=boss.getY(), foothold=boss.getFoothold();
+  encounter.tick(field,List.of(bot),now+4000);
+  assertEquals(afterPrimary,boss.getMp(),"No primary attack at the end of its animation");
+  assertEquals(movePackets,observedMoves.size(),"Unchanged idle must not restart the client pose");
+  bot.setX(x-100);
+  encounter.tick(field,List.of(bot),now+6500);
+  assertEquals(afterPrimary,boss.getMp(),"Still locked 5.5 seconds after the first primary");
+  assertEquals(movePackets+1,observedMoves.size(),"A real change in facing still reaches the client");
+  assertEquals(x,boss.getX());assertEquals(y,boss.getY());assertEquals(foothold,boss.getFoothold());
+  bot.setX(x+100);
+  encounter.tick(field,List.of(bot),now+7000);
+  assertEquals(afterPrimary-5,boss.getMp(),"Primary attack is available after six seconds");
+  bot.setX(x+160);
+  encounter.tick(field,List.of(bot),now+9900);
+  assertEquals(afterPrimary-5,boss.getMp(),"Walking must not spend MP or bypass the cooldown");
+  assertTrue(boss.getX()>x && boss.getX()<=x+50,"Alishar should close distance without walking into the target");
+  int groundedX=boss.getX(),groundedY=boss.getY();
+  assertEquals(boss.getFoothold(),field.getFootholdBelow(groundedX,groundedY).orElseThrow().getSn());
+  assertEquals(kinoko.world.field.mob.MobActionType.MOVE.getValue(),Byte.toUnsignedInt(observedMoves.getLast()[9])>>1);
+  // Repeat with the same instance marker set by @lpqbosslab start.
+  instance.setVariable("lpq_alishar_lab","1");
+  bot.setX(groundedX+160);
+  int packetsAfterNormalWalk=observedMoves.size();
+  encounter.tick(field,List.of(bot),now+10400);
+  assertEquals(groundedX,boss.getX(),"Lab: hold position despite an offset target in attack range");
+  assertEquals(packetsAfterNormalWalk+1,observedMoves.size(),"Lab: send one transition from walking to standing");
+  encounter.tick(field,List.of(bot),now+10900);
+  assertEquals(packetsAfterNormalWalk+1,observedMoves.size(),"Lab: no repeat standing pose");
+  bot.setX(groundedX+600);
+  encounter.tick(field,List.of(bot),now+11400);
+  assertTrue(boss.getX()>groundedX,"Lab: walk again when the target leaves attack range");
+  assertEquals(afterPrimary-5,boss.getMp(),"Lab: hold and walk do not spend MP or bypass cooldown");
+  instance.setVariable("lpq_alishar_lab","0");
+  bot.setX(boss.getX()+100);
+  // The first summon below happens during the second primary attack's cooldown.
   for(int i=0;i<3;i++){
    var summon=boss.getSkill(200,29+i).orElseThrow();
+   boss.setSkillOnCooltime(summon,Instant.MIN);
    int threshold=boss.getMaxHp()*(75-25*i)/100;
    boss.setHp(threshold+1);assertFalse(boss.canUseSkill(summon));
    boss.setHp(threshold);assertTrue(boss.canUseSkill(summon));
@@ -101,12 +153,30 @@ class LudibriumPQTest {
    boss.setSkillOnCooltime(summon,Instant.MIN);
    boss.setNextSkillUse(Instant.MIN);
    int countBefore=field.getMobPool().getCount();
-   encounter.tick(field,List.of(bot),now+10000L*(i+1));
+   encounter.tick(field,List.of(bot),now+12000L*(i+1));
    var summons=SkillProvider.getMobSummonInfoByLevel(29+i).orElseThrow().getSummons();
    assertEquals(countBefore+summons.size(),field.getMobPool().getCount());
    for(int templateId:summons)assertTrue(field.getMobPool().getByTemplateId(templateId).isPresent());
    if(i<2)boss.setSkillOnCooltime(boss.getSkill(200,30+i).orElseThrow(),Instant.MIN);
   }
+ }
+ @Test void alisharLabSkipsStagesWithoutRewards() throws Exception {
+  enter();
+  User leader=party.getFirst();
+  LudibriumPQ.bossLab(leader, "start");
+  assertTrue(LudibriumPQ.isBossLab(leader.getField()));
+  assertTrue(party.stream().allMatch(user->user.getFieldId()==LudibriumPQ.BOSS));
+  assertTrue(instance.getVariable("gate1").isEmpty());
+  long deadline=System.nanoTime()+2_000_000_000L;
+  while(leader.getField().getUserPool().getPartyMembers(leader.getPartyId()).size()<3 && System.nanoTime()<deadline)Thread.sleep(10);
+  assertEquals(3,leader.getField().getUserPool().getPartyMembers(leader.getPartyId()).size());
+  int before=leader.getCharacterStat().getExp();
+  killAll(LudibriumPQ.BOSS);
+  assertEquals("1",instance.getVariable("boss_defeated").orElseThrow());
+  assertEquals(before,leader.getCharacterStat().getExp());
+  assertTrue(instance.getRewards().isEmpty());
+  assertTrue(leader.getField().getDropPool().getBy(d->true).isEmpty());
+  assertEquals(0,LudibriumPQ.recordNumber(leader,"cmp"));
  }
  @Test void fullNativeRouteFromEntryThroughIndividualClearRewards(){
   enter();assertEquals(3600,LudibriumPQ.TIME_LIMIT);assertEquals(14,LudibriumPQ.darkRemaining(instance));
@@ -118,7 +188,7 @@ class LudibriumPQTest {
   for(var box:boxes){breakBox(leader,box);var drop=leader.getField().getDropPool().getBy(d->d.getSource()==box).orElseThrow();leader.getField().getDropPool().pickUpDrop(leader,drop,DropLeaveType.PICKED_UP_BY_USER,0);}
   assertEquals(0,leader.getInventoryManager().getItemCount(LudibriumPQ.PASS));assertEquals("10",instance.getVariable("passes").orElseThrow());travel(leader,"next00");
   for(int room=1;room<=5;room++){
-   travel(leader,"in0"+room);assertEquals(room==5?2:3,leader.getField().getMobPool().getCount());killAll(LudibriumPQ.STAGE_2+room);travel(leader,"out00");assertEquals("in0"+room,leader.getField().getPortalByName("in0"+room).orElseThrow().getPortalName());
+   travel(leader,"in0"+room);assertEquals(room==5?2:3,leader.getField().getMobPool().getCount());int initial=room==5?2:3; assertEquals("LPQ: Dark room "+room+" has "+initial+"/"+initial+" monsters remaining.",LudibriumPQ.darkRoomProgress(instance,leader.getField()));killAll(LudibriumPQ.STAGE_2+room);assertEquals("LPQ: Dark room "+room+" has 0/"+initial+" monsters remaining.",LudibriumPQ.darkRoomProgress(instance,leader.getField()));travel(leader,"out00");assertEquals("in0"+room,leader.getField().getPortalByName("in0"+room).orElseThrow().getPortalName());
   }
   assertEquals("1",instance.getVariable("gate2").orElseThrow());travel(leader,"next00");
   String maze=instance.getVariable("maze").orElseThrow();for(int row=0;row<15;row++)travel(leader,String.format("h%03d",row*3+maze.charAt(row)-'0'));
@@ -126,11 +196,16 @@ class LudibriumPQTest {
   LudibriumPQ.play(script(leader));int answer=Integer.parseInt(instance.getVariable("math_answer").orElseThrow());String digits=String.valueOf(answer);
   for(int i=0;i<3;i++){Rect area=leader.getField().getMapInfo().getAreas().get(digits.charAt(i)-'1');party.get(i).setX(area.getCenterX());party.get(i).setY(area.getCenterY());}
   dialogue.clear();LudibriumPQ.play(script(leader));assertTrue(dialogue.isEmpty(),"Correct platforms clear without an extra NPC window");travel(leader,"next00");killAll(LudibriumPQ.BOSS);assertEquals("1",instance.getVariable("boss_defeated").orElseThrow());
+  var clearedGauge=new NioBufferInPacket(gauges.getLast());clearedGauge.decodeShort();clearedGauge.decodeByte();
+  assertEquals(9300012,clearedGauge.decodeInt());assertEquals(0,clearedGauge.decodeInt());
   // The native six-chest UI is required, not an NPC-only substitute.
   assertEquals(6,instance.getRewards().orElseThrow().boxCount());
   LudibriumPQ.play(script(leader));assertEquals(LudibriumPQ.BOSS,leader.getFieldId(),"Cannot leave before receiving selected reward");assertEquals(0,LudibriumPQ.recordNumber(leader,"cmp"));
   for(int i=0;i<party.size();i++)KerningPQRewards.select(party.get(i),new NioBufferInPacket(new byte[]{(byte)i}));
   for(User member:party){int before=member.getCharacterStat().getExp();KerningPQRewards.claim(member,new NioBufferInPacket(new byte[0]));assertTrue(instance.getRewards().orElseThrow().hasClaimed(member.getCharacterId()));KerningPQRewards.claim(member,new NioBufferInPacket(new byte[0]));assertEquals(1,LudibriumPQ.recordNumber(member,"cmp"));assertEquals(before,member.getCharacterStat().getExp(),"Chest claim grants the item");}
+  var chosen=instance.getRewards().orElseThrow().selectedPrize(leader.getCharacterId()).orElseThrow();
+  assertEquals(1,prizeNotices.size(),"One honest prize notice, even on duplicate request");
+  assertTrue(prizeNotices.getFirst().contains("Your box: "+StringProvider.getItemName(chosen.itemId())+" x"+chosen.quantity()));
   for(User member:party){int before=member.getCharacterStat().getExp();LudibriumPQ.play(script(member));assertEquals(before+7000,member.getCharacterStat().getExp(),"Clear EXP on exit");assertEquals(LudibriumPQ.EXIT,member.getFieldId());assertEquals(1,LudibriumPQ.recordNumber(member,"cmp"));LudibriumPQ.out(script(member));assertEquals(LudibriumPQ.LOBBY,member.getFieldId());}
   int afterClear=leader.getCharacterStat().getExp();move(leader,LudibriumPQ.BOSS);LudibriumPQ.play(script(leader));assertEquals(afterClear,leader.getCharacterStat().getExp(),"No duplicate exit EXP");assertEquals(1,LudibriumPQ.recordNumber(leader,"cmp"),"Re-entry must not duplicate clear credit");
  }

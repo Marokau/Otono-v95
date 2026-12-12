@@ -23,6 +23,22 @@ public final class Instance {
     private final Instant expireTime;
 
     private InstanceFieldStorage fieldStorage;
+    private final Set<Integer> requiredPartyIds = ConcurrentHashMap.newKeySet();
+
+    /** Opt-in for instances that should eject a participant when their owning party is lost. */
+    public void requireParty(int partyId) {
+        if (partyId > 0) requiredPartyIds.add(partyId);
+    }
+
+    /** Called on the instance executor after the channel applies the authoritative party update. */
+    public void onPartyChanged(User user, int previousPartyId) {
+        if (!requiredPartyIds.contains(previousPartyId) || user.getPartyId() == previousPartyId
+                || user.getField() == null || user.getField().getFieldStorage() != fieldStorage
+                || user.getClient().getUser() != user || channelServerNode == null || channelServerNode.isShutdown()) return;
+        channelServerNode.getFieldById(returnMap).ifPresent(exit ->
+                exit.getPortalByName("sp").or(exit::getRandomStartPoint).ifPresent(portal ->
+                        user.warp(exit, portal, false, false)));
+    }
     private List<Integer> restrictedItems = List.of();
     private List<Integer> protectedDrops = List.of();
 
@@ -48,7 +64,7 @@ public final class Instance {
     }
 
     public boolean protectsDrop(int itemId) {
-        return restrictedItems.contains(itemId) || protectedDrops.contains(itemId);
+        return variables.getOrDefault("zakum","").equals("1") || restrictedItems.contains(itemId) || protectedDrops.contains(itemId);
     }
 
     /** Apply only when leaving the whole instance, not when moving between its stages. */

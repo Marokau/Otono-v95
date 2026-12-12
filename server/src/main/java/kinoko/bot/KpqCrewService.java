@@ -1,8 +1,6 @@
 package kinoko.bot;
 
 import kinoko.database.DatabaseManager;
-import kinoko.packet.user.UserPacket;
-import kinoko.packet.user.ChatType;
 import kinoko.packet.world.WvsContext;
 import kinoko.script.party.KerningPQ;
 import kinoko.server.header.OutHeader;
@@ -35,6 +33,8 @@ public final class KpqCrewService {
         for(Bot bot:session.bots) {
             if(bot.user.getFieldId()!=KerningPQ.LOBBY || bot.user.getPartyId()!=leader.getPartyId())throw new IllegalStateException("Crew is not assembled in the lobby");
             KpqCrewPreparation.equip(bot.user,bot.role);
+            CrewSupplies.provision(bot.user);
+            CrewSupplies.provisionLearnedSkills(bot.user,200);
         }
     }    public static String status(User leader) { Session session=crews.get(leader.getCharacterId());return session==null?"No crew":session.run==null?"Assembling":session.run.status(); }
     public static List<User> members(User leader) {
@@ -49,7 +49,7 @@ public final class KpqCrewService {
         Session session=new Session(leader);
         if(crews.putIfAbsent(leader.getCharacterId(),session)!=null) return "Your crew is already being assembled.";
         try {
-            for(var role:KpqCrewPreparation.Role.values()) session.bots.add(spawn(leader,role));
+            for(var role:List.of(KpqCrewPreparation.Role.SWORD,KpqCrewPreparation.Role.MAGE,KpqCrewPreparation.Role.ARCHER)) session.bots.add(spawn(leader,role));
             session.inviteNext();
             session.tick=ServerExecutor.scheduleAtFixedRate(leader.getField(),session::update,250,500,TimeUnit.MILLISECONDS);
             return "I am assembling your three level-25 party members. You will be party leader. They will wait here with you. " +
@@ -167,12 +167,10 @@ public final class KpqCrewService {
                 if(leader.isPartyBoss() && bots.stream().allMatch(bot -> bot.user.getPartyId()==leader.getPartyId())) {
                     partyId=leader.getPartyId();
                     run=new KpqRun(leader,bots.stream().map(bot -> new KpqRun.Member(bot.user,bot.role)).toList());
-                    leader.write(WvsContext.scriptProgressMessage("Your KPQ crew is assembled. You are party leader."));
                     Bot spokesman=bots.getFirst();
-                    spokesman.user.getField().broadcastPacket(UserPacket.userChat(spokesman.user,ChatType.NORMAL,
-                            "We're ready. Speak with Lakelis when you'd like to enter KPQ.",false));
+                    CrewActions.sayToParty(spokesman.user, "We're ready. Speak with Lakelis when you'd like to enter KPQ.");
                 } else if(Instant.now().isAfter(deadline)) {
-                    leader.write(WvsContext.scriptProgressMessage("The crew could not form its party. It has been dismissed; try assembling again."));
+                    CrewActions.progressNotice(leader, "The crew could not form its party. It has been dismissed; try assembling again.");
                     dismiss(leader);
                 }
             } else if(leader.getPartyId()!=partyId || !leader.isPartyBoss()) dismiss(leader);

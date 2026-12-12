@@ -2,6 +2,8 @@ package kinoko.script.party;
 
 import kinoko.packet.field.PqRewardPacket;
 import kinoko.packet.world.WvsContext;
+import kinoko.packet.world.BroadcastPacket;
+import kinoko.provider.StringProvider;
 import kinoko.provider.ItemProvider;
 import kinoko.script.common.ScriptManagerImpl;
 import kinoko.server.field.Instance;
@@ -22,7 +24,7 @@ public final class KerningPQRewards {
     // Hidden Street's supplied Rewards PDF. Stack quantities and exact historical weights are unconfirmed;
     // each selection currently grants one item, with equal weights, rather than borrowing a later PQ pool.
     public static final List<Integer> ITEM_IDS = List.of(
-            2040505, 2040508, 2040502, 2040002, 2040602, 2040402, 2040801,
+            2040505, 2040514, 2040502, 2040002, 2040602, 2040402, 2040801,
             1032009, 1032004, 1032005, 1032006, 1032007, 1032010, 1032002,
             1002026, 1002090, 1002089,
             2000003, 2000001, 2000002, 2000006, 2022003, 2022000, 2000004, 4003000,
@@ -101,13 +103,19 @@ public final class KerningPQRewards {
         var result = rewards.claim(user.getCharacterId(), sm::addItem);
         if (result == InstanceRewards.Claim.GRANTED) {
             if(lpq) LudibriumPQ.recordCompletion(user,instance);
-            else sm.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));
+            else sm.addExp(kinoko.server.ServerConfig.applyPqExpRate(685));
             user.write(PqRewardPacket.received(rewards.prizes()));
+            if (!user.isAutomated()) {
+                var prize = rewards.selectedPrize(user.getCharacterId()).orElseThrow();
+                String name = Optional.ofNullable(StringProvider.getItemName(prize.itemId())).orElse("item " + prize.itemId());
+                user.write(BroadcastPacket.noticeWithoutPrefix("Your box: " + name + " x" + prize.quantity()
+                        + ". The other boxes are shown for comparison only."));
+            }
         } else if (result == InstanceRewards.Claim.ALREADY_CLAIMED) {
             user.write(PqRewardPacket.received(rewards.prizes())); // replay UI result, never the inventory grant
         } else {
             user.write(PqRewardPacket.claimFailed());
-            user.write(WvsContext.scriptProgressMessage("Make room for your reward, then request it again. Your selected prize is saved."));
+            kinoko.bot.CrewActions.progress(user, "Make room for your reward, then request it again. Your selected prize is saved.");
         }
     }
 }

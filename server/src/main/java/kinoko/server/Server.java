@@ -20,6 +20,11 @@ import java.time.Instant;
 public final class Server {
     private static final Logger log = LogManager.getLogger(Server.class);
     private static CentralServerNode centralServerNode;
+    private static final java.util.Map<Integer, ChannelServerNode> channelServers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static java.util.Optional<ChannelServerNode> getChannelServer(int channelId) {
+        return java.util.Optional.ofNullable(channelServers.get(channelId)).filter(ChannelServerNode::isInitialized);
+    }
 
     public static void main(String[] args) throws Exception {
         Server.initialize();
@@ -75,6 +80,7 @@ public final class Server {
         });
         for (int channelId = 0; channelId < ServerConfig.CHANNELS_PER_WORLD; channelId++) {
             final ChannelServerNode channelServerNode = new ChannelServerNode(channelId, ServerConstants.CHANNEL_PORT + channelId);
+            channelServers.put(channelId, channelServerNode);
             ServerExecutor.submitService(() -> {
                 try {
                     channelServerNode.initialize();

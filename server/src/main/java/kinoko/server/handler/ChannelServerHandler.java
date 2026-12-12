@@ -6,6 +6,7 @@ import kinoko.packet.CentralPacket;
 import kinoko.packet.field.FieldPacket;
 import kinoko.packet.user.UserRemote;
 import kinoko.server.ServerConstants;
+import kinoko.server.field.InstanceFieldStorage;
 import kinoko.server.header.CentralHeader;
 import kinoko.server.migration.MigrationInfo;
 import kinoko.server.migration.TransferInfo;
@@ -193,6 +194,7 @@ public final class ChannelServerHandler extends SimpleChannelInboundHandler<InPa
                 BattleMage.cancelPartyAura(target, target.getSecondaryStat().getOption(CharacterTemporaryStat.Aura).rOption);
             }
             // Set party info and update members
+            final int previousPartyId = target.getPartyId();
             target.setPartyInfo(partyInfo);
             target.getField().getUserPool().forEachPartyMember(target, (member) -> {
                 target.write(UserRemote.receiveHp(member));
@@ -216,6 +218,9 @@ public final class ChannelServerHandler extends SimpleChannelInboundHandler<InPa
             // Optional PartyResult packet
             if (remotePacket != null) {
                 target.write(remotePacket);
+            }
+            if (target.getField().getFieldStorage() instanceof InstanceFieldStorage storage) {
+                storage.getInstance().onPartyChanged(target, previousPartyId);
             }
         });
     }

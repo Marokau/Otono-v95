@@ -91,6 +91,10 @@ public final class Reactor extends FieldObjectImpl {
     }
 
     public void handleDrop(Drop drop) {
+        if (kinoko.script.party.OrbisPQ.handleDrop(this, drop)) return;
+        if (kinoko.script.party.ZakumBattle.handleDrop(this, drop)) return;
+        if (kinoko.script.party.EllinBossStage.blocksAltarDrop(this, drop)) return;
+        if (kinoko.script.party.MagatiaPQ.blocksBeakerDeposit(this, drop)) return;
         // Ignore non-item drops
         if (drop.getItem() == null) {
             return;

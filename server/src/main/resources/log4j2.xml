@@ -4,10 +4,28 @@
         <Console name="ConsoleLogger" target="SYSTEM_OUT">
             <LoggerLayout/>
         </Console>
+        <File name="KpqBossTrace" fileName="target/kpq-king-slime-trace.log" append="true" createOnDemand="true">
+            <PatternLayout pattern="%d{ISO8601} %m%n"/>
+        </File>
+        <File name="LpqBossTrace" fileName="target/lpq-alishar-trace.log" append="true" createOnDemand="true">
+            <PatternLayout pattern="%d{ISO8601} %m%n"/>
+        </File>
+        <File name="PapaPixieTrace" fileName="target/opq-papa-pixie-trace.log" append="true" createOnDemand="true">
+            <PatternLayout pattern="%d{ISO8601} %m%n"/>
+        </File>
     </Appenders>
 
     <Loggers>
-        <Logger name="kinoko" level="debug" additivity="false">
+        <Logger name="otono.kpq.trace" level="info" additivity="false">
+            <AppenderRef ref="KpqBossTrace"/>
+        </Logger>
+        <Logger name="otono.lpq.trace" level="info" additivity="false">
+            <AppenderRef ref="LpqBossTrace"/>
+        </Logger>
+        <Logger name="otono.opq.pixie" level="info" additivity="false">
+            <AppenderRef ref="PapaPixieTrace"/>
+        </Logger>
+        <Logger name="kinoko" level="info" additivity="false">
             <AppenderRef ref="ConsoleLogger"/>
         </Logger>
 

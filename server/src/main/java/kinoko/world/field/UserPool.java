@@ -95,6 +95,7 @@ public final class UserPool extends FieldObjectPool<User> {
         });
 
         // Create field objects for user
+        kinoko.script.party.ZakumBattle.showDormantBody(field,user);
         field.getMobPool().forEach((mob) -> {
             user.write(MobPacket.mobEnterField(mob));
             if (mob.getController() == null && !user.isAutomated()) {

@@ -26,7 +26,8 @@ public final class WzCanvas extends WzSerialize {
         buffer.position(buffer.position() + 1);
         final boolean hasProperty = buffer.get() == 1;
         if (hasProperty) {
-            return new WzProperty(parent, offset);
+            buffer.position(buffer.position() + 2); // Canvas property-list reserved bytes
+            return new WzProperty(parent, offset, WzProperty.readItems(parent, buffer));
         } else {
             return new WzProperty(parent, offset, new LinkedHashMap<>());
         }

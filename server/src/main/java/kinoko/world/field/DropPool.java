@@ -117,6 +117,9 @@ public final class DropPool extends FieldObjectPool<Drop> {
         }
 
         if (kinoko.script.party.LudibriumPQ.pickUpPass(user, drop, leaveType, petIndex)) return;
+        if (kinoko.script.party.OrbisPQ.pickUpFragment(user, drop, leaveType, petIndex)) return;
+        if (kinoko.script.party.EllinPoisonStage.blocksConcentratedPickup(field, drop)) return;
+        if (kinoko.script.party.DojoPQ.consumePickup(user, drop, leaveType, petIndex)) return;
 
         // Check if drop can be added to inventory
         final InventoryManager im = user.getInventoryManager();
@@ -181,6 +184,7 @@ public final class DropPool extends FieldObjectPool<Drop> {
             if (addItemResult.isPresent()) {
                 user.write(WvsContext.inventoryOperation(addItemResult.get(), false));
                 user.write(MessagePacket.pickUpItem(drop.getItem()));
+                kinoko.script.party.EllinForestPQ.onItemPickedUp(user, field, drop.getItem().getItemId());
             }
         }
     }

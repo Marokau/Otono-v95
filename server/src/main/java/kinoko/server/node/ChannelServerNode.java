@@ -124,6 +124,7 @@ public final class ChannelServerNode extends ServerNode {
     }
 
     public void notifyUserUpdate(User user) {
+        if (user.getClient().isTransientActor()) return;
         centralClientFuture.channel().writeAndFlush(CentralPacket.userUpdate(RemoteUser.from(user)));
     }
 

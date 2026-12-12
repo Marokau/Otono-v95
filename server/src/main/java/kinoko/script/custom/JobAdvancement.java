@@ -26,7 +26,7 @@ final class JobAdvancement {
                 case 1 -> "FYI: Resistance advancement quests are scripted through fourth job for Battle Mage, Wild Hunter, and Mechanic. Full in-game audit pending.";
                 case 2 -> "FYI: The Dual Blade advancement quest chain is currently incomplete. There is no complete native progression route yet.";
                 case 3 -> "FYI: First-job advancement quests are implemented for all five Cygnus Knights. The second-job quest path is incomplete.";
-                case 4 -> "FYI: Aran's first advancement and Combo Ability tutorial are implemented. Later advancement and skill-unlock quests are incomplete.";
+                case 4 -> "FYI: Aran's first and second advancements and Combo Ability tutorial are implemented. Later advancements and separate hidden-skill quests are incomplete.";
                 case 5 -> "FYI: Evan has native advancement handlers for all ten stages. Verify the quest chain and stage-specific SP in-game.";
                 default -> null;
             };
@@ -37,7 +37,7 @@ final class JobAdvancement {
             } else if (family == 3) {
                 advance(sm, CYGNUS_ROUTES, note + "\r\nUse the native first job, then advance here at levels 30 and 70.", -1);
             } else if (family == 4) {
-                advance(sm, ARAN_ROUTES, note + "\r\nComplete the native first job, then advance here at levels 30, 70, and 120.", -1);
+                advance(sm, ARAN_ROUTES, note + "\r\nThe native second job starts with Lilin at level 30. Interim advancement is available at levels 30, 70, and 120.", -1);
             } else if (note != null) {
                 sm.askMenu(note + "\r\n", Map.of(0, "\r\nBack"));
             } else {

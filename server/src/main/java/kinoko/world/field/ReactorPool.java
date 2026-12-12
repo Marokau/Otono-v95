@@ -47,6 +47,11 @@ public final class ReactorPool extends FieldObjectPool<Reactor> {
             LudibriumPQ.passBoxBroken(user, reactor);
             return;
         }
+        if (kinoko.script.party.OrbisPQ.reactorChanged(user, reactor)) return;
+        if (kinoko.script.party.EllinPoisonStage.reactorChanged(user, reactor)) return;
+        if (kinoko.script.party.EllinBossStage.reactorChanged(user, reactor)) return;
+        kinoko.script.party.MagatiaPQ.onBeakerChange(field, reactor);
+        kinoko.script.party.MagatiaSpecialLab.onDoorChange(field,user,reactor);
         // Dispatch reactor script
         if (reactor.isLastState() && reactor.hasAction()) {
             ScriptDispatcher.startReactorScript(user, reactor, reactor.getAction());
@@ -74,7 +79,9 @@ public final class ReactorPool extends FieldObjectPool<Reactor> {
                 continue;
             }
             iter.remove();
-            reactor.reset(reactor.getX(), reactor.getY(), 0);
+            if (kinoko.script.party.MagatiaPQ.leakBeaker(field, reactor)) {
+                if (reactor.getTimeOut() > 0) hitReactors.put(reactor, now.plusMillis(reactor.getTimeOut()));
+            } else reactor.reset(reactor.getX(), reactor.getY(), 0);
             field.broadcastPacket(FieldPacket.reactorChangeState(reactor, 0, 0, 0));
         }
     }

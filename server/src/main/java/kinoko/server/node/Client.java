@@ -10,6 +10,7 @@ import kinoko.world.user.User;
 public final class Client extends NettyClient {
     private boolean closed;
     private final boolean automated;
+    private final boolean transientActor;
     private Account account;
     private User user;
     private byte[] machineId;
@@ -20,9 +21,17 @@ public final class Client extends NettyClient {
     }
 
     public Client(ServerNode serverNode, Channel channel, boolean automated) {
-        super(serverNode, channel);
-        this.automated = automated;
+        this(serverNode, channel, automated, false);
     }
+
+    public Client(ServerNode serverNode, Channel channel, boolean automated, boolean transientActor) {
+        super(serverNode, channel);
+        if (transientActor && !automated) throw new IllegalArgumentException("Transient actors must be automated");
+        this.automated = automated;
+        this.transientActor = transientActor;
+    }
+
+    public boolean isTransientActor() { return transientActor; }
 
     public boolean isAutomated() { return automated; }
 
@@ -66,8 +75,9 @@ public final class Client extends NettyClient {
     public synchronized void close() {
         if (closed) return;
         closed = true;
-        if (user != null && !automated && !user.isInTransfer()) { kinoko.bot.KpqCrewService.dismiss(user); kinoko.bot.LpqCrewService.dismiss(user); }
+        if (user != null && !automated && !user.isInTransfer()) { kinoko.bot.KpqCrewService.dismiss(user); kinoko.bot.LpqCrewService.dismiss(user); kinoko.bot.TowerCrewService.ORBIS.dismiss(user); }
         super.close();
+        if (transientActor) return;
         if (user == null) {
             if (account != null) {
                 DatabaseManager.accountAccessor().saveAccount(account);

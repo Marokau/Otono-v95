@@ -12,6 +12,8 @@ import kinoko.provider.item.ItemInfo;
 import kinoko.provider.item.ItemInfoType;
 import kinoko.provider.item.ItemMakeInfo;
 import kinoko.provider.map.PortalInfo;
+import kinoko.provider.quest.AranSecondJobGate;
+import kinoko.provider.quest.DualBladeQuestGate;
 import kinoko.provider.quest.QuestInfo;
 import kinoko.provider.skill.SkillInfo;
 import kinoko.script.common.ScriptAnswer;
@@ -416,7 +418,7 @@ public final class UserHandler {
                 partialItem.setPossibleTrading(false);
                 // Create drop
                 final Drop drop = Drop.item(DropOwnType.NOOWN, user, partialItem, user.getCharacterId());
-                user.getField().getDropPool().addDrop(drop, dropEnterType, user.getX(), user.getY() - GameConstants.DROP_HEIGHT, 0);
+                user.getField().getDropPool().addDrop(drop, dropEnterType, user.getX(), user.getY(), 0);
             } else {
                 // Full drop
                 if (!inventory.removeItem(oldPos, item)) {
@@ -428,7 +430,7 @@ public final class UserHandler {
                 item.setPossibleTrading(false);
                 // Create drop
                 final Drop drop = Drop.item(DropOwnType.NOOWN, user, item, user.getCharacterId());
-                user.getField().getDropPool().addDrop(drop, dropEnterType, user.getX(), user.getY() - GameConstants.DROP_HEIGHT, 0);
+                user.getField().getDropPool().addDrop(drop, dropEnterType, user.getX(), user.getY(), 0);
             }
         } else {
             final InventoryType secondInventoryType = InventoryType.getByPosition(inventoryType, newPos);
@@ -725,7 +727,7 @@ public final class UserHandler {
             return;
         }
         final Drop drop = Drop.money(DropOwnType.NOOWN, user, money, user.getCharacterId());
-        user.getField().getDropPool().addDrop(drop, DropEnterType.CREATE, user.getX(), user.getY() - GameConstants.DROP_HEIGHT, 0);
+        user.getField().getDropPool().addDrop(drop, DropEnterType.CREATE, user.getX(), user.getY(), 0);
         user.write(WvsContext.statChanged(Stat.MONEY, im.getMoney(), true));
     }
 
@@ -867,6 +869,9 @@ public final class UserHandler {
                     final short x = inPacket.decodeShort(); // ptUserPos.x
                     final short y = inPacket.decodeShort(); // ptUserPos.y
                 }
+                if (!DualBladeQuestGate.allowsNpc(user, questId, templateId, true)) return;
+                if (AranSecondJobGate.applies(questId) && (AranSecondJobGate.usesOpeningScript(questId) ||
+                        !AranSecondJobGate.allowsNpc(user, questId, templateId, true) || !questInfo.canStartQuest(user))) return;
                 final Optional<QuestRecord> startQuestResult = questInfo.startQuest(user);
                 if (startQuestResult.isEmpty()) {
                     log.error("Failed to accept quest : {}", questId);
@@ -885,6 +890,7 @@ public final class UserHandler {
                     final short y = inPacket.decodeShort(); // ptUserPos.y
                 }
                 final int rewardIndex = inPacket.decodeInt(); // nIdx - for selecting reward
+                if (!DualBladeQuestGate.allowsNpc(user, questId, templateId, false) || DualBladeQuestGate.requiresCompletionScript(questId) || AranSecondJobGate.applies(questId)) return;
                 final Optional<Tuple<QuestRecord, Integer>> questCompleteResult = questInfo.completeQuest(user, rewardIndex);
                 if (questCompleteResult.isEmpty()) {
                     log.error("Failed to complete quest : {}", questId);
@@ -914,21 +920,38 @@ public final class UserHandler {
                 final int templateId = inPacket.decodeInt(); // dwNpcTemplateID
                 final short x = inPacket.decodeShort(); // ptUserPos.x
                 final short y = inPacket.decodeShort(); // ptUserPos.y
+                if (questId == CygnusTutorial.GREETINGS_QUEST) {
+                    if (CygnusTutorial.canOpenGreetings(user, questInfo, templateId, false)) {
+                        ScriptDispatcher.startQuestScript(user, questId, true, templateId);
+                    }
+                    return;
+                }
+                if (!DualBladeQuestGate.allowsNpc(user, questId, templateId, true)) return;
+                if (AranSecondJobGate.applies(questId) && (!AranSecondJobGate.usesOpeningScript(questId) ||
+                        !AranSecondJobGate.allowsNpc(user, questId, templateId, true))) return;
                 if (!questInfo.canStartQuest(user)) {
                     log.error("Tried to start opening script for quest {} without meeting requirements", questId);
                     return;
                 }
-                ScriptDispatcher.startQuestScript(user, questId, true, templateId);
+                ScriptDispatcher.startQuestScript(user, questId, true, AranSecondJobGate.questSpeaker(questId, DualBladeQuestGate.questSpeaker(questId, templateId, true), true));
             }
             case CompleteScript -> {
                 final int templateId = inPacket.decodeInt(); // dwNpcTemplateID
                 final short x = inPacket.decodeShort(); // ptUserPos.x
                 final short y = inPacket.decodeShort(); // ptUserPos.y
+                if (questId == CygnusTutorial.GREETINGS_QUEST) {
+                    if (CygnusTutorial.canOpenGreetings(user, questInfo, templateId, true)) {
+                        ScriptDispatcher.startQuestScript(user, questId, true, templateId);
+                    }
+                    return;
+                }
+                if (!DualBladeQuestGate.allowsNpc(user, questId, templateId, false)) return;
+                if (!AranSecondJobGate.allowsNpc(user, questId, templateId, false)) return;
                 if (!questInfo.canCompleteQuest(user)) {
                     log.error("Tried to start complete script for quest {} without meeting requirements", questId);
                     return;
                 }
-                ScriptDispatcher.startQuestScript(user, questId, false, templateId);
+                ScriptDispatcher.startQuestScript(user, questId, false, DualBladeQuestGate.questSpeaker(questId, templateId, false));
             }
             case null -> {
                 log.error("Unknown quest action type : {}", action);

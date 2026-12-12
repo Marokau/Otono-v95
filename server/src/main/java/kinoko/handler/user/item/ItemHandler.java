@@ -42,6 +42,21 @@ import java.util.Optional;
 public abstract class ItemHandler {
     protected static final Logger log = LogManager.getLogger(ItemHandler.class);
 
+    @Handler(InHeader.UserBridleItemUseRequest)
+    public static void handleEllinPurificationMarble(User user, InPacket inPacket) {
+        // Known pre-v95 bridle frame. Keep this strict and Ellin-only until a v95 client audit confirms it.
+        if (inPacket.getRemaining() == 14) {
+            inPacket.decodeInt(); // update time
+            final int position = inPacket.decodeShort();
+            final int itemId = inPacket.decodeInt();
+            final int mobId = inPacket.decodeInt();
+            if (itemId == kinoko.script.party.EllinCaptureStage.PURIFICATION_MARBLE) {
+                kinoko.script.party.EllinCaptureStage.useMarble(user, position, mobId);
+            }
+        }
+        user.dispose();
+    }
+
     @Handler(InHeader.UserStatChangeItemUseRequest)
     public static void handleUserStatChangeItemUseRequest(User user, InPacket inPacket) {
         inPacket.decodeInt(); // update_time

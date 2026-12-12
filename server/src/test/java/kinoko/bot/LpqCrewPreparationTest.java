@@ -13,6 +13,8 @@ class LpqCrewPreparationTest {
    var data=LpqCrewPreparation.create(1,700+role.ordinal(),"LpqPrep"+role.ordinal(),role);var channel=new CrewChannel(null);var node=new kinoko.server.node.ChannelServerNode(0,0);var central=kinoko.server.node.ChannelServerNode.class.getDeclaredField("centralClientFuture");central.setAccessible(true);central.set(node,new io.netty.channel.DefaultChannelPromise(channel));var client=new Client(node,channel,true);var user=new User(client,data);client.setUser(user);var field=new Field(null,MapProvider.getMapInfo(221023300).orElseThrow());user.setField(field);
    try{
     LpqCrewPreparation.equip(user,role);assertEquals(35,user.getLevel());assertEquals(LpqCrewPreparation.job(role).getJobId(),user.getJob());
+    int attack=LpqCrewPreparation.combatSkill(role);
+    if(attack!=0) assertTrue(user.getSkillLevel(attack)>0,role+" must learn its second-job attack within the normal SP budget");
     var cs=user.getCharacterStat();assertEquals(195,cs.getBaseStr()+cs.getBaseDex()+cs.getBaseInt()+cs.getBaseLuk()+cs.getAp());
     int spent=data.getSkillManager().getSkillRecords().stream().mapToInt(r->r.getSkillLevel()).sum();assertEquals(2+3*(35-role.advanceLevel),spent+cs.getSp().getNonExtendSp());
     assertEquals(200,user.getInventoryManager().getItemCount(KpqCrewPreparation.GINGER_ALE));assertEquals(100,user.getInventoryManager().getItemCount(LpqCrewPreparation.ALL_CURE));

@@ -289,7 +289,7 @@ public final class UnityPortal extends ScriptHandler {
     public static void nets_out(ScriptManager sm) {
         // Hidden Street : Pyramid Dunes (926010000)
         //   out00 (-169, 212)
-        returnPortal(sm);
+        returnPortal(sm, 260020500, "piramid00");
     }
 
     @Script("met_out")

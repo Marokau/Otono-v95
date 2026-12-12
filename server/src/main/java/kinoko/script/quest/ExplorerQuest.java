@@ -91,6 +91,66 @@ public final class ExplorerQuest extends ScriptHandler {
         enterTrainingCenter(sm, 500, "Pirates", 912030000); // Victoria Road : Pirate Training Center
     }
 
+    private static final String FIRST_JOB_PLACEHOLDER =
+            "#d[Placeholder dialogue: not yet verified against v95]#k\r\n\r\n";
+
+    @Script("bowman")
+    public static void bowman(ScriptManager sm) {
+        // Athena Pierce (1012100), Bowman Instructional School
+        advanceExplorer(sm, Job.ARCHER, "Bowman",
+                "An archer learns to keep a steady aim and strike from a distance.");
+    }
+
+    @Script("rogue")
+    public static void rogue(ScriptManager sm) {
+        // Dark Lord (1052001), Thieves' Hideout
+        if (DualBladeQuest.isDualBlade(sm)) {
+            DualBladeQuest.darkLord(sm);
+            return;
+        }
+        advanceExplorer(sm, Job.ROGUE, "Thief",
+                "A thief relies on quick hands, whether using a dagger or throwing stars.");
+    }
+
+    @Script("fighter")
+    public static void fighter(ScriptManager sm) {
+        // Dances with Balrog (1022000), Warriors' Sanctuary
+        advanceExplorer(sm, Job.WARRIOR, "Warrior",
+                "A warrior trains to stand their ground and fight up close.");
+    }
+
+    @Script("kairinT")
+    public static void kairinT(ScriptManager sm) {
+        // Kyrin (1090000), Navigation Room
+        advanceExplorer(sm, Job.PIRATE, "Pirate",
+                "A pirate learns to fight with either knuckles or a gun.");
+    }
+
+    private static void advanceExplorer(ScriptManager sm, Job job, String title, String introduction) {
+        if (!isExplorerBeginner(sm)) {
+            sm.sayOk(FIRST_JOB_PLACEHOLDER + "This conversation is for Beginners choosing their first job.");
+            return;
+        }
+        final int requiredLevel = JobConstants.getJobChangeLevel(job.getJobId(), 0, 1);
+        if (sm.getLevel() < requiredLevel) {
+            sm.sayOk(FIRST_JOB_PLACEHOLDER + "Come back at #bLevel " + requiredLevel + "#k to become a " + title + ".");
+            return;
+        }
+        if (!sm.askYesNo(FIRST_JOB_PLACEHOLDER + introduction + "\r\n\r\nWould you like to become a " + title + "?")) {
+            return;
+        }
+        // Recheck after the player's reply. Use Kinoko's normal stat and skill-point rules.
+        if (!isExplorerBeginner(sm) || sm.getLevel() < requiredLevel) {
+            return;
+        }
+        sm.setJob(job);
+        sm.sayOk(FIRST_JOB_PLACEHOLDER + "You are now a " + title + ". Open your skill window to spend your SP.");
+    }
+
+    private static boolean isExplorerBeginner(ScriptManager sm) {
+        return sm.getJob() == Job.BEGINNER.getJobId() && sm.getUser().getCharacterStat().getSubJob() == 0;
+    }
+
     @Script("magician")
     public static void magician(ScriptManager sm) {
         // Grendel the Really Old : Magician Instructor (1032001)

@@ -6,6 +6,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class CrewNavigationTest {
  @BeforeAll static void load(){MapProvider.initialize();}
+ @Test void ascentLongLadderCanBeGrabbedBetweenMovementSamples(){
+  assertTrue(CrewNavigation.ropeGrabFraction(-51,-885,-44,-873,-43,-1623,-878).isPresent());
+  var map=MapProvider.getMapInfo(920010700).orElseThrow();
+  var nav=new CrewNavigation(map,MapProvider.getPhysicsConstants(),100,100);
+  int start=nav.groundNode(-43,-410).orElseThrow(),first=nav.groundNode(-179,-2092).orElseThrow();
+  assertFalse(nav.route(start,first).isEmpty(),"The native ascent course must be reachable without warping");
+ }
  @Test void stageOneSpawnCanReachItsExitAndReturnWithoutWarps(){
   var map=MapProvider.getMapInfo(KerningPQ.STAGE_1).orElseThrow();
   var nav=new CrewNavigation(map,MapProvider.getPhysicsConstants(),100,100);
@@ -26,6 +33,41 @@ class CrewNavigationTest {
    if(frame.point().motion()==CrewNavigation.Motion.LADDER){assertEquals(-174,frame.point().x());assertTrue(frame.point().y()>=-105&&frame.point().y()<=165);}
    assertTrue(frame.milliseconds()>0);
   }
+ }
+ @Test void searchesForAReachableGroundPositionWithinAttackRange() {
+  var map=MapProvider.getMapInfo(KerningPQ.LOBBY).orElseThrow();
+  var nav=new CrewNavigation(map,MapProvider.getPhysicsConstants(),100,100);
+  int start=nav.groundNode(-174,165).orElseThrow();
+  var far=nav.points().get(nav.groundNode(-174,-105).orElseThrow());
+  var approach=nav.routeToGroundMatching(start,p->Math.abs(p.x()-far.x())<=32
+      && Math.abs(p.y()-far.y())<=16).orElseThrow();
+  var position=nav.points().get(approach.node());
+  assertEquals(CrewNavigation.Motion.WALK,position.motion());
+  assertTrue(Math.abs(position.x()-far.x())<=32);
+  assertTrue(Math.abs(position.y()-far.y())<=16);
+  assertTrue(approach.edges().stream().flatMap(e->e.frames().stream())
+      .anyMatch(f->f.point().motion()==CrewNavigation.Motion.LADDER));
+ }
+ @Test void distinguishesAlreadyInRangeFromNoReachableGroundPosition() {
+  var map=MapProvider.getMapInfo(KerningPQ.LOBBY).orElseThrow();
+  var nav=new CrewNavigation(map,MapProvider.getPhysicsConstants(),100,100);
+  int start=nav.groundNode(-174,165).orElseThrow();
+  var approach=nav.routeToGroundMatching(start,point->point.equals(nav.points().get(start))).orElseThrow();
+  assertEquals(start,approach.node());
+  assertTrue(approach.edges().isEmpty());
+  assertTrue(nav.routeToGroundMatching(start,point->point.x()==Integer.MAX_VALUE).isEmpty());
+  assertTrue(nav.routeToGroundMatching(start,point->point.motion()!=CrewNavigation.Motion.WALK).isEmpty());
+ }
+ @Test void kerningStallHasARealApproachButNotWithinTheOldCombatWindow() {
+  var map=MapProvider.getMapInfo(103010000).orElseThrow();
+  var nav=new CrewNavigation(map,MapProvider.getPhysicsConstants(),100,100);
+  int start=nav.groundNodeOnFoothold(-1935,137).orElseThrow();
+  var selected=nav.routeToGroundMatching(start,p->Math.abs(p.x()+1488)<=67
+      && Math.abs(p.y()-1236)<=49).orElseThrow();
+  assertEquals(27,nav.points().get(selected.node()).foothold());
+  assertFalse(selected.edges().isEmpty());
+  assertTrue(nav.routeToGroundMatching(start,p->Math.abs(p.x()+1488)<=62
+      && Math.abs(p.y()-1236)<=47).isEmpty());
  }
  @Test void stageOneMonsterPlatformsHaveAReachableApproach(){
   var map=MapProvider.getMapInfo(KerningPQ.STAGE_1).orElseThrow();
@@ -83,4 +125,27 @@ class CrewNavigationTest {
    }
   }assertTrue(climbs>0);
  }
+
+ @Test void sharedDefaultReleasesSidewaysWithoutPushingUpFromAClimb() {
+  var nav=new CrewNavigation(MapProvider.getMapInfo(KerningPQ.STAGE_1).orElseThrow(),MapProvider.getPhysicsConstants(),100,100);
+  int releases=0,groundedJumps=0;
+  for(int n=0;n<nav.points().size();n++) {
+   var origin=nav.points().get(n);
+   for(var edge:nav.edgesFrom(n)) {
+    var first=edge.frames().getFirst().point();
+    if(first.motion()!=CrewNavigation.Motion.AIR)continue;
+    if(origin.motion()==CrewNavigation.Motion.WALK) {
+     if(first.y()<origin.y())groundedJumps++;
+    } else {
+     releases++;
+     assertNotEquals(origin.x(),first.x());
+     assertTrue(first.y()>=origin.y(),"Hanging bots must not launch upward");
+    }
+   }
+  }
+  assertTrue(releases>0);
+  assertTrue(groundedJumps>0,"Normal jumps from a foothold remain available");
+ }
 }
+
+

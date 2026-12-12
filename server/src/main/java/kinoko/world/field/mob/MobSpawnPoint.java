@@ -62,12 +62,17 @@ public final class MobSpawnPoint {
     }
 
     public Optional<Mob> trySpawnMob(Instant now) {
+        return trySpawnMob(now,true);
+    }
+
+    /** Massacre maps intentionally have several native slots at the same doorway. */
+    public Optional<Mob> trySpawnMob(Instant now,boolean requireEmptyArea) {
         // Check respawn time
         if (now.isBefore(nextMobRespawn)) {
             return Optional.empty();
         }
         // Check if there are mobs inside spawn area
-        if (!field.getMobPool().getInsideRect(checkArea).isEmpty()) {
+        if (requireEmptyArea && !field.getMobPool().getInsideRect(checkArea).isEmpty()) {
             return Optional.empty();
         }
         // Create mob

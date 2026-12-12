@@ -30,3 +30,16 @@ Thumbs.db
 !/game/README.md
 
 /README.md.old
+
+# Personal runtime data and local development captures
+/config.yaml
+*.db.*
+*.sqlite.*
+*.sqlite3.*
+*.wz
+*.wz.*
+*.mkv
+*.mp4
+*.otono.txt
+*.bak
+/server/data/terrain-cache/

@@ -323,7 +323,8 @@ public final class MobTemplate {
                         conMp,
                         mpBurn,
                         magic,
-                        deadlyAttack
+                        deadlyAttack,
+                        WzProvider.getInteger(attackInfoProp.get(magic ? "MADamage" : "PADamage"), -1)
                 ));
             }
         }

@@ -1,8 +1,10 @@
 package kinoko.script.party;
 
-/** Stage dialogue and banners for the v95 Kerning and Ludibrium party quests. */
+/** Transcribed from the user's dated v95 screenshots. See docs/KPQ and docs/LPQ DIALOGUE-AUDIT.md. */
 public final class PqDialogue {
     private PqDialogue() {}
+    public static final String BOT_PQ_MENU_TITLE = "#eBotPQ Menu#n";
+    public static final String BOT_PQ_MENU_OPTION = "\r\n" + BOT_PQ_MENU_TITLE;
     public static final String KPQ_CITY = "#e<Party Quest: First Time Together>#n\r\nHow would you like to complete a quest by working with your party members? Inside, you will find many obstacles that you will have to overcome with the help of your party members.";
     public static final String KPQ_LOBBY = "#e<Party Quest: First Time Together>#n\r\nInside, you'll find many obstacles that can only be solved by working with a party. Interested? Then have your #bParty Leader#k talk to me.";
     public static final String KPQ_FIRST = "Hello. Welcome to the first stage. Look around and you'll see Ligators wandering around. When you defeat it, it'll cough up a piece of #bcoupon#k. Every member of the party other than the leader should talk to me, get a question, and gather up the same number of #bcoupons#k as the answer to the question I'll give to them.\r\nIf you gather up the right amount of #bcoupons#k, I'll give the #bpass#k to that player. Once all the party members other than the leader gather up the #bpasses#k and give them to the leader, the leader will hand over the #bpasses#k to me, clearing the stage in the process. The faster you take care of the stages, the more stages you'll be able to challenge, so I suggest you take care of things quickly and swiftly. Well then, best of luck to you.";

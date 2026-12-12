@@ -201,7 +201,33 @@ static void FixRemoteMagicClawPlayback() {
 }
 
 
+static void DarkenDialogText() {
+    // v95.1 formatted-text palette, regular and bold 11px body fonts.
+    constexpr uintptr_t regular = 0x00985BB9;
+    constexpr uintptr_t bold = 0x00985CD1;
+    constexpr unsigned char grayFont[] = { 0x68, 0x55, 0x55, 0x55, 0xFF, 0x6A, 0x0B, 0x51 };
+    if (std::memcmp(reinterpret_cast<const void*>(regular), grayFont, sizeof(grayFont)) == 0 &&
+        std::memcmp(reinterpret_cast<const void*>(bold), grayFont, sizeof(grayFont)) == 0) {
+        Patch4(regular + 1, 0xFF000000);
+        Patch4(bold + 1, 0xFF000000);
+    }
+}
+
+static void SuppressRewardRevealChat() {
+    // The reveal loops over all six boxes. Inventory grants have their own chat message.
+    constexpr uintptr_t site = 0x0081D9BD;
+    constexpr unsigned char expected[] = {
+        0x83, 0xBF, 0xD4, 0x00, 0x00, 0x00, 0x00,
+        0x0F, 0x85, 0xE4, 0x00, 0x00, 0x00
+    };
+    if (std::memcmp(reinterpret_cast<const void*>(site), expected, sizeof(expected)) == 0) {
+        PatchJmp(site, 0x0081DAAE);
+    }
+}
+
 void AttachClientHelper() {
+    SuppressRewardRevealChat();
+    DarkenDialogText();
     FixRemoteMagicClawPlayback();
     // EqSlotInfo sEqSlotInfo[BP_PETWEAR] - fix pet equip slot position
     Patch4(0x00C614C0, 110);

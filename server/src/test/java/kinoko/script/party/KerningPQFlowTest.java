@@ -40,7 +40,7 @@ class KerningPQFlowTest {
     @BeforeAll static void providers() {
         ItemProvider.initialize(); SkillProvider.initialize(); MapProvider.initialize(); MobProvider.initialize();
         NpcProvider.initialize(); ReactorProvider.initialize(); QuestProvider.initialize(); EtcProvider.initialize();
-        RewardProvider.initialize();
+        RewardProvider.initialize(); StringProvider.initialize();
     }
 
     static final class Participant {
@@ -137,6 +137,165 @@ class KerningPQFlowTest {
         } finally { storage.clear(); lobby.getFieldEventFuture().cancel(true); }
     }
 
+    @Test void kingSlimeKeepsGraphicalControlWhenHitByBotsAndStillMovesHeadless() {
+        verifyKingSlimeControl(false);
+    }
+
+    @Test void explicitKingSlimeComparisonTakesOverAndEmitsTheRealSummon() {
+        verifyKingSlimeControl(true);
+    }
+
+    private void verifyKingSlimeControl(boolean comparison) {
+        var instance = new Instance(19006, KerningPQ.EXIT, null, Instant.now().plusSeconds(1800));
+        instance.setVariable("kpq", "1");
+        var storage = InstanceFieldStorage.from(instance, List.of(MapProvider.getMapInfo(KerningPQ.STAGE_5).orElseThrow()));
+        instance.setFieldStorage(storage);
+        var lobby = new Field(null, MapProvider.getMapInfo(KerningPQ.LOBBY).orElseThrow());
+        try {
+            var leader = new Participant(1, true, instance, storage, lobby);
+            var field = storage.getFieldById(KerningPQ.STAGE_5).orElseThrow();
+            leader.move(leader.user, field);
+            leader.packets.clear();
+            kinoko.bot.CrewActions.progress(leader.user, "Human party progress");
+            assertEquals(kinoko.server.header.OutHeader.Message, leader.packets.getLast().getHeader());
+            var botPackets = new ArrayList<OutPacket>();
+            var data = kinoko.bot.KpqCrewPreparation.create(2, 2, "KpqSlimeBot",
+                    kinoko.bot.KpqCrewPreparation.Role.SWORD);
+            var client = new Client(null, new kinoko.bot.CrewChannel(botPackets::add), true);
+            var bot = new User(client, data);
+            client.setUser(bot);
+            bot.setPartyInfo(new PartyInfo(7, 1, false));
+            bot.setField(field);
+            field.getUserPool().addUser(bot);
+            instance.addUser(bot);
+            leader.packets.clear();
+            kinoko.bot.CrewActions.progress(leader.user, "Crew progress");
+            assertEquals(kinoko.server.header.OutHeader.UserChat, leader.packets.getLast().getHeader());
+            KerningPQ.StageMsg_together(leader.sm);
+            instance.setVariable(KerningPQ.CREW_STAGE_TIPS, "1");
+            if (comparison) instance.setVariable("kpq_boss_lab_mode", "fight");
+            var king = field.getMobPool().getByTemplateId(9300003).orElseThrow();
+            assertSame(leader.user, king.getController());
+            int hp = king.getHp();
+            int x = king.getX();
+            int y = king.getY();
+            king.damage(bot, 10, 0);
+            king.damage(bot, 10, 0);
+            assertEquals(hp - 20, king.getHp());
+            assertEquals(x, king.getX());
+            assertEquals(y, king.getY());
+            assertSame(comparison ? bot : leader.user, king.getController());
+            if (!comparison) {
+                assertTrue(kinoko.bot.KpqKingSlime.usesNativeCrew(king));
+                assertTrue(king.allowsKingSlimeNativeOffer(), "real bot damage permits a native skill offer");
+            }
+            if (comparison) {
+                assertTrue(king.hasCrewCombatController());
+                int before = field.getMobPool().getCount();
+                king.damage(bot, hp / 2, 0);
+                leader.packets.clear();
+                new kinoko.bot.CrewEncounters().tick(field, List.of(), System.currentTimeMillis());
+                assertEquals(before + 3, field.getMobPool().getCount(), "native summon creates three mobs");
+                assertTrue(leader.packets.stream().anyMatch(packet ->
+                        packet.getHeader() == kinoko.server.header.OutHeader.MobMove), "cast is broadcast to the observer");
+                king.setX(102);
+                king.setY(-435);
+                king.setFoothold(field.getFootholdBelow(102, -440).orElseThrow().getSn());
+                instance.setVariable("kpq_boss_lab_mode", "motion");
+                var movement = new kinoko.bot.CrewEncounters();
+                long now = System.currentTimeMillis();
+                leader.packets.clear();
+                movement.tick(field, List.of(), now);
+                movement.tick(field, List.of(), now + 500);
+                var firstSteps = leader.packets.stream().filter(packet -> {
+                    var bytes = packet.getData();
+                    return packet.getHeader() == kinoko.server.header.OutHeader.MobMove
+                            && java.nio.ByteBuffer.wrap(bytes, 2, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt() == king.getId();
+                }).toList();
+                assertEquals(1, firstSteps.size(), "no replacement during a complete hop cycle");
+                leader.packets.clear();
+                var bytes = firstSteps.getFirst().getData();
+                assertEquals(255, bytes[9] & 0xFF, "motion uses the native movement-only action header");
+                var input = new kinoko.server.packet.NioBufferInPacket(bytes);
+                for (int i = 0; i < 22; i++) input.decodeByte();
+                var path = kinoko.world.field.life.MovePath.decode(input);
+                assertEquals(780, path.getDuration());
+                assertEquals(1, path.getElems().getFirst().getAttr(), "jump launch fragment");
+                assertEquals(-555, path.getElems().getFirst().getVy());
+                assertEquals(-512, path.getElems().get(1).getY(), "native apex");
+                assertEquals(-435, path.getElems().getLast().getY(), "returns to the floor");
+                assertTrue(path.getElems().getLast().getFh() > 0);
+                movement.tick(field, List.of(), now + 781);
+                assertTrue(leader.packets.stream().anyMatch(packet ->
+                        packet.getHeader() == kinoko.server.header.OutHeader.MobMove),
+                        "allows the next hop after the landing");
+                instance.setVariable("kpq_boss_lab_mode", "hits");
+                king.damage(bot, king.getMaxHp(), 0);
+                assertEquals(1, king.getHp(), "lab cannot kill King Slime");
+                assertSame(king, field.getMobPool().getByTemplateId(9300003).orElseThrow());
+                assertTrue(instance.getRewards().isEmpty(), "lab cannot create a reward box");
+                return;
+            }
+            var encounters = new kinoko.bot.CrewEncounters();
+            botPackets.clear();
+            encounters.tick(field, List.of(), System.currentTimeMillis());
+            assertTrue(botPackets.stream().noneMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.MobMove), "the server does not send a competing movement segment");
+            instance.setVariable("kpq_boss_lab_mode", "nativecrew");
+            leader.packets.clear();
+            king.damage(bot, 10, 0);
+            assertTrue(leader.packets.stream().anyMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.FieldEffect), "lab sends boss HP");
+            assertEquals(1, leader.packets.stream().filter(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.MobChangeController && packet.getData()[2] == 2).count(),
+                    "exactly one engagement hint goes to the current client");
+            leader.packets.clear();
+            king.damage(bot, 10, 0);
+            assertTrue(leader.packets.stream().noneMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.MobChangeController), "do not resend on later hits");
+            botPackets.clear();
+            encounters.tick(field, List.of(bot), System.currentTimeMillis() + 1000);
+            assertSame(leader.user, king.getController(), "crew lab preserves the graphical controller");
+            assertEquals(hp - 40, king.getHp(), "crew lab records actual bot damage");
+            instance.setVariable("kpq_boss_lab_mode", "nativeoffer");
+            assertTrue(king.allowsKingSlimeNativeOffer(), "the earlier regular crew hit armed the native offer");
+            king.damage(leader.user, 1, 0);
+            assertTrue(king.allowsKingSlimeNativeOffer(), "a later human hit does not clear the armed offer");
+            king.damage(bot, 1, 0);
+            assertTrue(king.allowsKingSlimeNativeOffer(), "actual crew damage arms only the lab offer");
+            assertSame(leader.user, king.getController(), "native offer preserves graphical controller");
+            instance.setVariable("kpq_boss_lab_mode", "nativecrew");
+            assertFalse(king.allowsKingSlimeNativeOffer(), "ordinary native crew comparison is unchanged");
+            assertTrue(botPackets.stream().noneMatch(packet -> packet.getHeader() == kinoko.server.header.OutHeader.MobMove));
+            instance.setVariable("kpq_boss_lab_mode", "");
+            leader.move(leader.user, lobby);
+            assertNull(king.getController(), "there is no graphical controller left");
+            encounters.tick(field, List.of(), System.currentTimeMillis() + 1000);
+            assertTrue(botPackets.stream().anyMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.MobMove), "headless fallback still moves or casts");
+        } finally { storage.clear(); lobby.getFieldEventFuture().cancel(true); }
+    }
+
+    @Test void nativeStageTipStaysForHumanPartiesButDoesNotDuplicateCrewChat() {
+        var instance = new Instance(19005, KerningPQ.EXIT, null, Instant.now().plusSeconds(1800));
+        var storage = InstanceFieldStorage.from(instance, List.of(MapProvider.getMapInfo(KerningPQ.STAGE_4).orElseThrow()));
+        instance.setFieldStorage(storage);
+        var lobby = new Field(null, MapProvider.getMapInfo(KerningPQ.LOBBY).orElseThrow());
+        try {
+            var leader = new Participant(1, true, instance, storage, lobby);
+            leader.move(leader.user, storage.getFieldById(KerningPQ.STAGE_4).orElseThrow());
+            instance.setVariable(KerningPQ.CREW_STAGE_TIPS, "1");
+            KerningPQ.StageMsg_together(leader.sm);
+            assertTrue(leader.packets.stream().noneMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.BlowWeather));
+            assertEquals(13, leader.user.getField().getMobPool().getCount(), "stage initialization still runs");
+            instance.setVariable(KerningPQ.CREW_STAGE_TIPS, "0");
+            KerningPQ.StageMsg_together(leader.sm);
+            assertTrue(leader.packets.stream().anyMatch(packet -> packet.getHeader()
+                    == kinoko.server.header.OutHeader.BlowWeather));
+        } finally { storage.clear(); lobby.getFieldEventFuture().cancel(true); }
+    }
+
     @Test void threeParticipantsCanProgressThroughEveryStageAndClaimOneRewardEach() {
         var instance = new Instance(19001,KerningPQ.EXIT,null,Instant.now().plusSeconds(1800));
         var ids=List.of(KerningPQ.STAGE_1,KerningPQ.STAGE_2,KerningPQ.STAGE_3,KerningPQ.STAGE_4,KerningPQ.STAGE_5);
@@ -204,6 +363,7 @@ class KerningPQFlowTest {
             assertEquals("1",instance.getVariable("stage4_gate").orElseThrow());
             for(var member:participants) KerningPQ.party_portal(member.sm);
             KerningPQ.StageMsg_together(leader.sm);
+
             var king=leader.user.getField().getMobPool().getByTemplateId(9300003).orElseThrow();
             king.damage(leader.user,king.getHp(),0);
             assertEquals("1",instance.getVariable("boss_defeated").orElseThrow());
@@ -222,7 +382,12 @@ class KerningPQFlowTest {
                 KerningPQRewards.claim(member.user,new NioBufferInPacket(new byte[0]));
                 assertTrue(instance.getRewards().orElseThrow().hasClaimed(member.user.getCharacterId()));
                 assertEquals(before+prize.quantity(),member.sm.getItemCount(prize.itemId()));
+                final String rewardNotice = "Your box: " + StringProvider.getItemName(prize.itemId()) + " x" + prize.quantity();
+                assertEquals(1, member.packets.stream().filter(packet -> new String(packet.getData(),
+                        java.nio.charset.StandardCharsets.ISO_8859_1).contains(rewardNotice)).count());
                 KerningPQRewards.claim(member.user,new NioBufferInPacket(new byte[0]));
+                assertEquals(1, member.packets.stream().filter(packet -> new String(packet.getData(),
+                        java.nio.charset.StandardCharsets.ISO_8859_1).contains(rewardNotice)).count());
                 assertEquals(before+prize.quantity(),member.sm.getItemCount(prize.itemId()));
             }
             for(var member:participants) {

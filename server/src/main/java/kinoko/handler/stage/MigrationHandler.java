@@ -244,10 +244,11 @@ public final class MigrationHandler {
         }
         final int targetFieldId = inPacket.decodeInt(); // dwTargetField
         final String portalName = inPacket.decodeString(); // sPortal
+        Integer portalRequestX = null;
+        Integer portalRequestY = null;
         if (!portalName.isEmpty()) {
-            // TODO: validate distance relative to server-side position and portal position
-            inPacket.decodeShort(); // GetPos()->x
-            inPacket.decodeShort(); // GetPos()->y
+            portalRequestX = (int) inPacket.decodeShort();
+            portalRequestY = (int) inPacket.decodeShort();
         }
         inPacket.decodeByte(); // 0
         final boolean premium = inPacket.decodeBoolean(); // bPremium - also set as true on normal revives, probably a client bug in CUIRevive::OnCreate
@@ -287,7 +288,7 @@ public final class MigrationHandler {
                 handleRevive(user, currentField, false);
                 return;
             }
-            if (kinoko.script.party.LudibriumPQ.instance(user).isPresent()) { user.dispose(); return; }
+            if (kinoko.script.party.LudibriumPQ.instance(user).isPresent() || kinoko.script.party.OrbisPQ.instance(user).isPresent()) { user.dispose(); return; }
             // Transfer field by client request : ReservedEffect, CField::OBSTACLE, /m <map ID> - TODO: disallow /m command for non-GM
             if (!isWhitelistedTransferField(currentField.getFieldId(), targetFieldId)) {
                 log.warn("Received non-whitelisted transfer field request from {} to {}", currentField.getFieldId(), targetFieldId);
@@ -298,6 +299,7 @@ public final class MigrationHandler {
         // Enter portal to next field
         final Optional<PortalInfo> portalResult = currentField.getPortalByName(portalName);
         if (portalResult.isPresent() && kinoko.script.party.LudibriumPQ.handlePortal(user, portalResult.get())) return;
+        if (portalResult.isPresent() && kinoko.script.party.OrbisPQ.handlePortal(user, portalResult.get(), portalRequestX, portalRequestY)) return;
         if (portalResult.isEmpty() || !portalResult.get().hasDestinationField()) {
             log.error("Tried to use portal : {} on field ID : {}", portalName, currentField.getFieldId());
             user.dispose();
