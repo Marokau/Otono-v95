@@ -53,4 +53,4 @@ Use `@monsterbook` to identify nearby monster types, search names or IDs, and in
 
 ## Updating
 
-For the one-time transition from v0.3.0, extract **Otono-v95-Launcher-Update.zip** into your Otono folder, replacing its two launcher files. Then click **Check for Updates**. After v0.3.1, use that button for future releases; the latest complete update is downloaded automatically. Saved characters, installed game archives and config values are preserved. See [v0.3.1 instructions](docs/v0.3.1.md).
+On v0.3.1 or later, click **Check for Updates** to download the latest complete update. Saved characters, installed game archives and config values are preserved. If your launcher cannot update to v0.4.0, use the fresh install in a separate folder and keep your old installation if you want to retain its saves.
