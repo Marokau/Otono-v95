@@ -377,8 +377,15 @@ public final class User extends Life {
         return getCharacterStat().getHp();
     }
 
+    private boolean auditGodMode;
+    public void setAuditGodMode(boolean enabled) { auditGodMode = enabled && !isAutomated(); }
+
+    static int auditHp(int requested, int current, int max, boolean protectedPlayer) {
+        return Math.clamp(protectedPlayer ? Math.max(requested,current) : requested, 0, max);
+    }
+
     public void setHp(int hp) {
-        getCharacterStat().setHp(Math.clamp(hp, 0, getMaxHp()));
+        getCharacterStat().setHp(auditHp(hp, getHp(), getMaxHp(), auditGodMode));
         write(WvsContext.statChanged(Stat.HP, getHp(), false));
         // Update party
         getField().getUserPool().forEachPartyMember(this, (member) -> {
@@ -812,6 +819,7 @@ public final class User extends Life {
     }
 
     private void completeWarp(Field destination, boolean isMigrate, boolean isRevive) {
+        if (getClient().isTransientActor() && (getClient().getUser() != this || getField() != destination)) return;
         write(StagePacket.setField(this, getChannelId(), isMigrate, isRevive));
         destination.addUser(this);
         getConnectedServer().notifyUserUpdate(this);

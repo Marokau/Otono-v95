@@ -16,6 +16,7 @@ import kinoko.provider.skill.ElementAttribute;
 import kinoko.provider.skill.SkillInfo;
 import kinoko.provider.skill.SkillStat;
 import kinoko.script.party.HenesysPQ;
+import kinoko.script.party.PyramidPQ;
 import kinoko.server.ServerConfig;
 import kinoko.server.field.InstanceFieldStorage;
 import kinoko.server.node.ServerExecutor;
@@ -46,7 +47,14 @@ import java.util.function.BiPredicate;
 public final class Mob extends Life implements ControlledObject, Encodable {
     private final MobStat mobStat = new MobStat();
     private final Map<MobSkill, Instant> skillCooltimes = new HashMap<>();
+    public enum DamageSource { PLAYER, SUMMON, MASSACRE_RAGE }
+    private static final boolean KING_SLIME_TRACE = java.nio.file.Files.isRegularFile(
+            java.nio.file.Path.of("target", "kpq-king-slime-trace.enabled"));
+    private static final org.apache.logging.log4j.Logger kingSlimeTrace =
+            org.apache.logging.log4j.LogManager.getLogger("otono.kpq.trace");
+    private boolean tracedKingSlimeOffer;
     private int finishingAttackerId;
+    private DamageSource finishingDamageSource=DamageSource.PLAYER;
     private final Map<Integer, Integer> damageDone = new HashMap<>();
     private final MobTemplate template;
     private final MobSpawnPoint spawnPoint;
@@ -151,6 +159,13 @@ public final class Mob extends Life implements ControlledObject, Encodable {
     }
 
     public boolean canUseSkill(MobSkill mobSkill) {
+        // Normal Zakum keeps its current immunity until it expires; do not offer or accept
+        // either cancel while one is already active. Other boss skills retain their native rules.
+        if (getTemplateId() >= 8800000 && getTemplateId() <= 8800002 &&
+                (mobSkill.getSkillId() == 140 || mobSkill.getSkillId() == 141) &&
+                (mobStat.hasOption(MobTemporaryStat.PImmune) || mobStat.hasOption(MobTemporaryStat.MImmune))) {
+            return false;
+        }
         if (skillCooltimes.getOrDefault(mobSkill, Instant.MIN).isAfter(Instant.now())) {
             return false;
         }
@@ -243,12 +258,44 @@ public final class Mob extends Life implements ControlledObject, Encodable {
 
     // HELPER METHODS --------------------------------------------------------------------------------------------------
 
+    private boolean traceKingSlimeEnabled() {
+        return KING_SLIME_TRACE && getTemplateId() == 9300003
+                && getField().getFieldId() == kinoko.script.party.KerningPQ.STAGE_5;
+    }
+
+    public void traceKingSlime(String event) {
+        if (!traceKingSlimeEnabled()) return;
+        kingSlimeTrace.info("boss={} hp={}/{} controller={} event={}", getId(), getHp(), getMaxHp(),
+                controller == null ? "none" : controller.isAutomated() ? "bot" : "client", event);
+    }
+
+    public void traceKingSlimeOffer(MobSkill skill) {
+        if (!traceKingSlimeEnabled() || tracedKingSlimeOffer || skill == null || skill.getSkillId() != 200) return;
+        tracedKingSlimeOffer = true;
+        traceKingSlime("summon-offered");
+    }
+
+    public OutPacket lpqAlisharHpTag() {
+        return FieldEffectPacket.mobHpTag(9300012, getHp(), getMaxHp(), 1, 5);
+    }
+
     public void updateHp(int hp) {
         if (hp < 0 || hp > getMaxHp() || hp == getHp()) {
             return;
         }
+        final int previousHp = getHp();
         setHp(hp);
-        if (template.getHpTagColor() != 0 && template.getHpTagBgColor() != 0) {
+        if ((long) previousHp * 2 > getMaxHp() && (long) hp * 2 <= getMaxHp()) {
+            traceKingSlime("half-hp-crossed");
+        }
+        if (hp == 0) traceKingSlime("defeated");
+        if (isLpqAlishar()) {
+            final Instant now = Instant.now();
+            if (hp == 0 || now.isAfter(nextSendMobHp)) {
+                getField().broadcastPacket(lpqAlisharHpTag());
+                nextSendMobHp = now.plus(GameConstants.MOB_HP_TAG_INTERVAL, ChronoUnit.MILLIS);
+            }
+        } else if (template.getHpTagColor() != 0 && template.getHpTagBgColor() != 0) {
             final Instant now = Instant.now();
             if (now.isAfter(nextSendMobHp)) {
                 getField().broadcastPacket(FieldEffectPacket.mobHpTag(getTemplateId(), getHp(), getMaxHp(), template.getHpTagColor(), template.getHpTagBgColor()));
@@ -310,6 +357,10 @@ public final class Mob extends Life implements ControlledObject, Encodable {
         nextDropItem = now.plus(template.getDropItemPeriod(), ChronoUnit.SECONDS);
         switch (template.getId()) {
             case HenesysPQ.MOON_BUNNY -> {
+                if (itemDropCount == HenesysPQ.CAKES_REQUIRED
+                        && getField().getFieldStorage() instanceof InstanceFieldStorage storage) {
+                    storage.getInstance().setVariable(HenesysPQ.TEN_CAKES_MADE, "1");
+                }
                 getField().broadcastPacket(BroadcastPacket.noticeWithoutPrefix(String.format("The Moon Bunny made rice cake number %d", itemDropCount)));
             }
         }
@@ -375,35 +426,110 @@ public final class Mob extends Life implements ControlledObject, Encodable {
                 && storage.getInstance().getVariable("lpq").orElse("").equals("1");
     }
 
+    private User kingSlimeLabEngagedController;
+    private boolean kingSlimeLabCrewHit;
+    public boolean allowsKingSlimeNativeOffer() {
+        return getTemplateId() == 9300003 && kingSlimeLabCrewHit &&
+                (kinoko.bot.KpqBossLab.mode(getField()).equals("nativeoffer") || kinoko.bot.KpqKingSlime.usesNativeCrew(this));
+    }
+
+    private static final boolean KING_SLIME_SERVER_COMPARISON = java.nio.file.Files.isRegularFile(
+            java.nio.file.Path.of("target", "kpq-king-slime-server-comparison.enabled"));
+
+    public boolean isKingSlimeServerComparison() {
+        return getTemplateId() == 9300003 && getField().getFieldId() == kinoko.script.party.KerningPQ.STAGE_5
+                && getField().getFieldStorage() instanceof InstanceFieldStorage storage
+                && storage.getInstance().getVariable("kpq").orElse("").equals("1")
+                && !kinoko.bot.KpqBossLab.usesNativeController(kinoko.bot.KpqBossLab.mode(getField()))
+                && !kinoko.bot.KpqKingSlime.usesNativeCrew(this)
+                && (KING_SLIME_SERVER_COMPARISON || Boolean.getBoolean("otono.kpq.serverComparison")
+                    || storage.getInstance().getVariable("kpq_crew_stage_tips").orElse("").equals("1")
+                    || !kinoko.bot.KpqBossLab.mode(getField()).isEmpty());
+    }
+
+    private boolean isDedicatedCrewBoss() {
+        return isBoss() && getField().getFieldStorage() instanceof InstanceFieldStorage storage &&
+                (isKingSlimeServerComparison()
+                        || storage.getInstance().getVariable("opq").orElse("").equals("1") ||
+                        storage.getInstance().getVariable("zakum").orElse("").equals("1"));
+    }
     public boolean hasCrewCombatController() {
-        return controller != null && controller.isAutomated() && controller.getHp() > 0 && isLpqAlishar();
+        return controller != null && controller.isAutomated() && controller.getHp() > 0 &&
+                (isLpqAlishar() || isDedicatedCrewBoss());
+    }
+
+    public void tracePapaPixie(String event, int action, int fromX, int fromY) {
+        if (getTemplateId() != 9300039 || !kinoko.script.party.OrbisPQ.isBossLab(getField())) return;
+        org.apache.logging.log4j.LogManager.getLogger("otono.opq.pixie").info(
+                "t={} mob={} event={} controller={} action={} from=({}, {}) to=({}, {}) hp={}",
+                System.currentTimeMillis(), getId(), event, controller == null ? "none" : controller.isAutomated() ? "crew" : "client",
+                action, fromX, fromY, getX(), getY(), getHp());
     }
 
     public int getFinishingAttackerId() { return finishingAttackerId; }
+    public DamageSource getFinishingDamageSource() { return finishingDamageSource; }
 
     public void damage(User attacker, int totalDamage, int delay) {
         damage(attacker, totalDamage, delay, MobLeaveType.ETC);
     }
 
     public void damage(User attacker, int totalDamage, int delay, MobLeaveType leaveType) {
+        damage(attacker,totalDamage,delay,leaveType,DamageSource.PLAYER);
+    }
+
+    public void damage(User attacker,int totalDamage,int delay,DamageSource source){
+        damage(attacker,totalDamage,delay,MobLeaveType.ETC,source);
+    }
+
+    private void damage(User attacker,int totalDamage,int delay,MobLeaveType leaveType,DamageSource source){
+        if (source!=DamageSource.MASSACRE_RAGE&&PyramidPQ.protectYeti(this,attacker,source==DamageSource.SUMMON))return;
         // Apply damage and show mob hp indicator
-        final int actualDamage = Math.min(getHp(), totalDamage);
+        final boolean slimeLab = getTemplateId() == 9300003
+                && !kinoko.bot.KpqBossLab.mode(getField()).isEmpty();
+        final boolean pixieLab = getTemplateId() == 9300039 && kinoko.script.party.OrbisPQ.isBossLab(getField());
+        final int actualDamage = Math.min((slimeLab || pixieLab) ? Math.max(0, getHp() - 1) : getHp(), totalDamage);
+        if (slimeLab && (actualDamage > 0 || !attacker.isAutomated())) traceKingSlime("lab-hit:" + (attacker.isAutomated() ? "bot" : "human") + ":requested=" + totalDamage + ":applied=" + actualDamage + ":at=" + getX() + "," + getY());
         damageDone.put(attacker.getCharacterId(), damageDone.getOrDefault(attacker.getCharacterId(), 0) + actualDamage);
         updateHp(getHp() - actualDamage);
-        // The passive LPQ boss needs a combat controller when a crew member engages him.
-        if (actualDamage > 0 && getHp() > 0 && attacker.isAutomated() && isLpqAlishar()
+        if (slimeLab && actualDamage > 0) {
+            kinoko.bot.KpqBossLab.showHp(this);
+            // One engagement hint to the same client; do not hand control to a bot.
+            if (attacker.isAutomated() && controller != null && !controller.isAutomated()
+                    && controller.getHp() > 0 && controller != kingSlimeLabEngagedController
+                    && kinoko.bot.KpqBossLab.mode(getField()).equals("nativecrew")) {
+                kingSlimeLabEngagedController = controller;
+                controller.write(MobPacket.engageCurrentController(this));
+                traceKingSlime("lab-engage-existing-controller");
+            }
+        }
+        if (actualDamage > 0 && kinoko.bot.KpqKingSlime.usesNativeCrew(this)) {
+            kinoko.bot.KpqKingSlime.showHp(this);
+            traceKingSlime("crew-kpq-hit:" + (attacker.isAutomated() ? "bot" : "human") + ":damage=" + actualDamage);
+        }
+        if (actualDamage > 0 && attacker.isAutomated() && getTemplateId() == 9300003
+                && (kinoko.bot.KpqBossLab.mode(getField()).equals("nativeoffer")
+                    || kinoko.bot.KpqKingSlime.usesNativeCrew(this))) kingSlimeLabCrewHit = true;
+        if (pixieLab && actualDamage > 0) tracePapaPixie(attacker.isAutomated() ? "bot-hit" : "human-hit", -1, getX(), getY());
+        // Dedicated encounters retain combat control when a crew member engages a boss.
+        if (actualDamage > 0 && getHp() > 0 && attacker.isAutomated() && (isLpqAlishar() || isDedicatedCrewBoss())
                 && (controller == null || !controller.isAutomated() || controller.getHp() <= 0)) {
             getField().getUserPool().setController(this, attacker);
+            if (pixieLab) tracePapaPixie("controller-handoff", -1, getX(), getY());
         }
         // Handle death
         if (getHp() <= 0) {
-            if (actualDamage > 0) finishingAttackerId = attacker.getCharacterId();
+            if (actualDamage > 0) {
+                finishingAttackerId = attacker.getCharacterId();
+                finishingDamageSource = source;
+            }
             if (getController() != null) {
                 getController().write(changeControllerPacket(false));
             }
             if (getField().getMobPool().removeMob(this, leaveType)) {
-                distributeExp();
-                dropRewards(attacker, delay);
+                if (!kinoko.script.party.LudibriumPQ.isBossLab(getField()) && !kinoko.script.party.OrbisPQ.isBossLab(getField())) {
+                    distributeExp();
+                    dropRewards(attacker, delay);
+                }
                 spawnRevives(delay);
                 if (getField().getFieldStorage() instanceof InstanceFieldStorage storage) {
                     storage.getInstance().mobDefeated(this);
@@ -419,7 +545,7 @@ public final class Mob extends Life implements ControlledObject, Encodable {
     }
 
     public void steal(User attacker) {
-        if (stolenReward != null) {
+        if (stolenReward != null || kinoko.script.party.LudibriumPQ.isBossLab(getField())) {
             return;
         }
         final List<Reward> possibleRewards = RewardProvider.getMobRewards(getTemplateId());
@@ -564,6 +690,8 @@ public final class Mob extends Life implements ControlledObject, Encodable {
     }
 
     private void dropRewards(User lastAttacker, int delay) {
+        if (kinoko.script.party.EllinPoisonStage.dropStoneBugPoison(this, lastAttacker, delay)) return;
+        if (kinoko.script.party.EllinBossStage.finalGolemLoot(this, lastAttacker, delay)) return;
         // Sort damageDone by highest damage, assign owner to the highest damage attacker present in the field
         User owner = lastAttacker;
         final var iter = damageDone.entrySet().stream()
@@ -651,6 +779,7 @@ public final class Mob extends Life implements ControlledObject, Encodable {
     }
 
     private void spawnRevives(int delay) {
+        if (kinoko.script.party.EllinBossStage.skipTerminalRevive(this)) return;
         if (template.getRevives().isEmpty()) {
             return;
         }

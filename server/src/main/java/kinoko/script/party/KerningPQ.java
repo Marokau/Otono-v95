@@ -96,10 +96,10 @@ public final class KerningPQ extends ScriptHandler {
                     0, "I want to do the Party Quest.",
                     1, "I want to find party members who will join me.",
                     2, "I want to hear the details.",
-                    3, "\r\n#eBotPQ Menu#n"
+                    3, PqDialogue.BOT_PQ_MENU_OPTION
             ));
             if (answer == 3) {
-                int crewChoice = sm.askMenu("#eBotPQ Menu#n\r\nAssemble three prepared party members. You will lead the party, check the puzzles and collect your rewards.\r\n",
+                int crewChoice = sm.askMenu(PqDialogue.BOT_PQ_MENU_TITLE + "\r\nAssemble three prepared party members. You will lead the party, check the puzzles and collect your rewards.\r\n",
                         Map.of(0, "Assemble a KPQ bot party for me", 1, "Dismiss my KPQ crew"));
                 if (crewChoice == 0) sm.sayOk(KpqCrewService.assemble(sm.getUser()));
                 else if (crewChoice == 1) { KpqCrewService.dismiss(sm.getUser()); sm.sayOk("Your KPQ crew has been dismissed."); }
@@ -119,6 +119,7 @@ public final class KerningPQ extends ScriptHandler {
                     sm.sayOk("Bring 3-4 living party members, all at levels 20-200, to this lobby before entering.");
                     return;
                 }
+                final boolean crew = KpqCrewService.hasCrew(sm.getUser());
                 KpqCrewService.prepareEntry(sm.getUser());
                 // Clean every entering member, not just the leader, before creating a fresh run.
                 for (User member : members) {
@@ -131,7 +132,7 @@ public final class KerningPQ extends ScriptHandler {
                         STAGE_3,
                         STAGE_4,
                         STAGE_5
-                ), "st00", EXIT, 60 * 30, Map.of("required_passes", String.valueOf(members.size() - 1)));
+                ), "st00", EXIT, 60 * 30, Map.of("required_passes", String.valueOf(members.size() - 1), CREW_STAGE_TIPS, crew ? "1" : "0"));
                 final Instance instance = ((InstanceFieldStorage) sm.getUser().getField().getFieldStorage()).getInstance();
                 instance.setRestrictedItems(List.of(COUPON, PASS, PUPPET));
                 instance.setProtectedDrops(List.of(1072369));
@@ -193,6 +194,7 @@ public final class KerningPQ extends ScriptHandler {
                 }
                 // Stage clear
                 sm.setInstanceVariable("stage2_gate", "1");
+                sm.addExpAll(kinoko.server.ServerConfig.applyPqExpRate(100));
                 sm.broadcastScreenEffect("quest/party/clear");
                 sm.broadcastSoundEffect("Party1/Clear");
                 sm.setObjectState("gate", 0);
@@ -226,14 +228,17 @@ public final class KerningPQ extends ScriptHandler {
                         sm.setObjectState(hint, 0);
                         sm.setInstanceVariable("stage3_hint", "1");
                     }
-                    sm.broadcastMessage(String.format("Currently, you've selected %d answer platforms", count));
-                    sm.broadcastScriptProgressMessage(String.format("Currently, you've selected %d answer platforms", count));
+                    final String platformCount = String.format("Currently, you've selected %d answer platforms", count);
+                    sm.getField().getUserPool().forEach(member -> {
+                        kinoko.bot.CrewActions.progress(member, platformCount);
+                    });
                     sm.broadcastScreenEffect("quest/party/wrong_kor");
                     sm.broadcastSoundEffect("Party1/Failed");
                     return;
                 }
                 // Stage clear
                 sm.setInstanceVariable("stage3_gate", "1");
+                sm.addExpAll(kinoko.server.ServerConfig.applyPqExpRate(100));
                 sm.broadcastScreenEffect("quest/party/clear");
                 sm.broadcastSoundEffect("Party1/Clear");
                 sm.setObjectState("gate", 0);
@@ -264,7 +269,6 @@ public final class KerningPQ extends ScriptHandler {
                 sm.broadcastScreenEffect("quest/party/clear");
                 sm.broadcastSoundEffect("Party1/Clear");
                 sm.setObjectState("gate", 0);
-                sm.broadcastScriptProgressMessage("Stage Four is clear. Proceed through the portal to King Slime.");
                 sm.sayNext("All Curse Eyes have been defeated. The portal to King Slime is open!");
             }
             case STAGE_5 -> {
@@ -308,7 +312,6 @@ public final class KerningPQ extends ScriptHandler {
             sm.broadcastScreenEffect("quest/party/clear");
             sm.broadcastSoundEffect("Party1/Clear");
             sm.setObjectState("gate", 0);
-            sm.broadcastScriptProgressMessage("Stage One is clear. Proceed through the portal.");
             sm.sayNext(PqDialogue.kpqPassesClear(required));
             return;
         }
@@ -378,7 +381,7 @@ public final class KerningPQ extends ScriptHandler {
                 instance.setVariable("failed", "1");
                 final Field exit = instance.getChannelServerNode().getFieldById(EXIT).orElseThrow();
                 for (User user : instance.getUsers()) {
-                    user.write(WvsContext.scriptProgressMessage("KPQ ended because fewer than three living party members remain in the run."));
+                    kinoko.bot.CrewActions.progress(user, "KPQ ended because fewer than three living party members remain in the run.");
                     user.warp(exit, exit.getRandomStartPoint().orElseThrow(), false, false);
                 }
                 instance.getChannelServerNode().removeInstance(instance);
@@ -397,7 +400,6 @@ public final class KerningPQ extends ScriptHandler {
             for (User member : instance.getUsers()) {
                 member.addExp(kinoko.server.ServerConfig.applyPqExpRate(100));
                 member.write(MessagePacket.incExp(kinoko.server.ServerConfig.applyPqExpRate(100), 0, true, true));
-                member.write(WvsContext.scriptProgressMessage("Stage Four is clear. Proceed through the portal to King Slime."));
             }
         }
         if (mob.getField().getFieldId() == STAGE_5 && mob.getTemplateId() == 9300003) {
@@ -408,7 +410,7 @@ public final class KerningPQ extends ScriptHandler {
             instance.setVariable("stage5_gate", "1");
             KerningPQRewards.prepare(instance);
             for (User member : instance.getUsers()) {
-                member.write(WvsContext.scriptProgressMessage("King Slime is defeated. Choose your treasure box, then return to Cloto."));
+                kinoko.bot.CrewActions.progress(member, "King Slime is defeated. Choose your treasure box, then return to Cloto.");
                 KerningPQRewards.show(member);
             }
         }
@@ -463,6 +465,8 @@ public final class KerningPQ extends ScriptHandler {
         }
     }
 
+    static final String CREW_STAGE_TIPS = "kpq_crew_stage_tips";
+
     @Script("StageMsg_together")
     public static void StageMsg_together(ScriptManager sm) {
         // Hidden Street : First Time Together <1st Stage> (103000800)
@@ -481,24 +485,11 @@ public final class KerningPQ extends ScriptHandler {
         // Hidden Street : First Time Together <Last Stage> (910340500)
         // Hidden Street : First Time Together <Last Stage> (910340501)
         final Field field = sm.getField();
-        switch (field.getFieldId()) {
-            case STAGE_1 -> {
-                field.blowWeather(5120017, PqDialogue.kpqBubble(STAGE_1), 20);
-            }
-            case STAGE_2 -> {
-                field.blowWeather(5120017, PqDialogue.kpqBubble(STAGE_2), 20);
-            }
-            case STAGE_3 -> {
-                field.blowWeather(5120017, PqDialogue.kpqBubble(STAGE_3), 20);
-            }
-            case STAGE_4 -> {
-                field.keepInitialMobsOnly();
-                field.blowWeather(5120017, PqDialogue.kpqBubble(STAGE_4), 20);
-            }
-            case STAGE_5 -> {
-                field.keepInitialMobsOnly();
-                field.blowWeather(5120017, PqDialogue.kpqBubble(STAGE_5), 20);
-            }
-        }
+        final int stage = field.getFieldId();
+        if (stage == STAGE_4 || stage == STAGE_5) field.keepInitialMobsOnly();
+        final boolean hasCrewTips = field.getFieldStorage() instanceof InstanceFieldStorage storage
+                && "1".equals(storage.getInstance().getVariable(CREW_STAGE_TIPS).orElse(""));
+        final String nativeTip = PqDialogue.kpqBubble(stage);
+        if (!hasCrewTips && nativeTip != null) field.blowWeather(5120017, nativeTip, 20);
     }
 }

@@ -119,6 +119,16 @@ public final class MobPool extends FieldObjectPool<Mob> {
         }
     }
 
+    /** Use the native Massacre slots rather than the normal hunting-map spacing rule. */
+    public void respawnMassacreWave(Instant now,int capacity) {
+        if(field.getMapInfo().getFieldType()!=kinoko.provider.map.FieldType.MASSACRE
+                ||!(field.getFieldStorage() instanceof kinoko.server.field.InstanceFieldStorage))return;
+        for(var slot:mobSpawnPoints){
+            if(getCount()>=capacity)break;
+            slot.trySpawnMob(now,false).ifPresent(this::addMob);
+        }
+    }
+
     private int getMobCapacity(int userCount) {
         if (userCount > mobCapacityMin / 2) {
             if (userCount < mobCapacityMax) {

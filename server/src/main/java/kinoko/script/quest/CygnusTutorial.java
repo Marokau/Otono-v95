@@ -1,17 +1,47 @@
 package kinoko.script.quest;
 
 import kinoko.packet.user.UserLocal;
+import kinoko.provider.QuestProvider;
+import kinoko.provider.quest.QuestInfo;
 import kinoko.provider.reward.Reward;
 import kinoko.script.common.Script;
 import kinoko.script.common.ScriptHandler;
 import kinoko.script.common.ScriptManager;
 import kinoko.util.Tuple;
+import kinoko.world.job.Job;
 import kinoko.world.quest.QuestRecordType;
+import kinoko.world.user.User;
 
 import java.util.List;
 import java.util.Map;
 
 public final class CygnusTutorial extends ScriptHandler {
+    public static final int GREETINGS_QUEST = 20015;
+    private static final int INVITATION_QUEST = 20014;
+    private static final int EMPRESS = 1101000;
+    private static final int EREVE = 130000000;
+    private static final int CYGNUS_MEDAL = 1142065;
+
+    public static boolean canOpenGreetings(User user, QuestInfo quest, int npcId, boolean resume) {
+        if (quest.getQuestId() != GREETINGS_QUEST || npcId != EMPRESS || user.getField() == null || user.getFieldId() != EREVE || user.getHp() <= 0
+                || user.getJob() != Job.NOBLESSE.getJobId()
+                || !user.getQuestManager().hasQuestCompleted(INVITATION_QUEST)
+                || user.getQuestManager().hasQuestCompleted(GREETINGS_QUEST)) {
+            return false;
+        }
+        final var empress = user.getField().getNpcPool().getByTemplateId(EMPRESS);
+        if (empress.isEmpty() || Math.abs(user.getX() - empress.get().getX()) > 80
+                || Math.abs(user.getY() - empress.get().getY()) > 60) {
+            return false;
+        }
+        if (user.getQuestManager().hasQuestStarted(GREETINGS_QUEST)) {
+            // Older servers pre-started this quest on the Small Bridge. Retain every other native start check.
+            return quest.getStartChecks().stream().allMatch(check -> check.check(user));
+        }
+        return !resume && quest.canStartQuest(user);
+    }
+
+
     public static final String TALK_TO_TUTOR_SCRIPT = "TalkToTutor_Cygnus";
 
     @Script(TALK_TO_TUTOR_SCRIPT)
@@ -118,7 +148,7 @@ public final class CygnusTutorial extends ScriptHandler {
         // Empress's Road : Small Bridge (130030006)
         //   scr00 (2407, 40)
         sm.write(UserLocal.tutorMsg(11, 4000));
-        sm.forceStartQuest(20015);
+        // The bridge is a tutorial cue, not acceptance of the Empress's quest.
     }
 
     @Script("tutorquest")
@@ -291,11 +321,16 @@ public final class CygnusTutorial extends ScriptHandler {
     @Script("q20015s")
     public static void q20015s(ScriptManager sm) {
         // Greetings From the Young Empress (20015 - start)
+        final QuestInfo quest = QuestProvider.getQuestInfo(GREETINGS_QUEST).orElseThrow();
+        if (!canOpenGreetings(sm.getUser(), quest, EMPRESS, false)) return;
         sm.sayNext("Did you know? Maple World may look peaceful, but certain areas are filled with forces of darkness. The Black Mage and those who want to revive the Black Mage are threatening Maple World.");
         sm.sayBoth("We can't just sit here and do nothing while our enemies get stronger. Our own fear will only come back to haunt us.");
         if (sm.askAccept("But I won't worry too much. Someone as determined as you will be able to protect the Maple World from danger, right? If you are brave enough to volunteer to become one of the Knights, I know I can count on you. \r\n\r\n#fUI/UIWindow2.img/QuestIcon/4/0# \r\n#i1142065# #t1142065# - 1")) {
-            if (sm.addItem(1142065, 1)) {
-                sm.forceCompleteQuest(20015);
+            if (!canOpenGreetings(sm.getUser(), quest, EMPRESS, false)) return;
+            final boolean wearingMedal = sm.getUser().getInventoryManager().getEquipped().getItems().values().stream()
+                    .anyMatch(item -> item.getItemId() == CYGNUS_MEDAL);
+            if (wearingMedal || sm.hasItem(CYGNUS_MEDAL, 1) || sm.addItem(CYGNUS_MEDAL, 1)) {
+                sm.forceCompleteQuest(GREETINGS_QUEST);
                 sm.forceCompleteQuest(29905);
                 sm.sayNext("Heehee, I knew you'd say that. But you know you still have a ways to go before you can fight for Maple World, right?");
                 sm.sayPrev("Neinheart, my Tactician, who is standing right next to me, will help you become an honorable Knight. I'll be looking forward to your progress. I'm counting on you!");

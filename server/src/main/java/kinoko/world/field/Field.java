@@ -448,6 +448,7 @@ public final class Field {
             }
             field.getNpcPool().addNpcImitateData(npcImitateDataResult.get());
         }
+        kinoko.script.party.LudibriumMazePQ.installEntrance(field);
         // Populate reactor pool
         for (ReactorInfo reactorInfo : mapInfo.getReactorInfos()) {
             final Optional<ReactorTemplate> reactorTemplateResult = ReactorProvider.getReactorTemplate(reactorInfo.getTemplateId());

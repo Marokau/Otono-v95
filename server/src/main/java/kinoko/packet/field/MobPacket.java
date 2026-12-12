@@ -33,10 +33,18 @@ public final class MobPacket {
     }
 
     public static OutPacket mobChangeController(Mob mob, boolean forController) {
+        return mobChangeController(mob, forController ? 1 : 0);
+    }
+
+    public static OutPacket engageCurrentController(Mob mob) {
+        return mobChangeController(mob, 2);
+    }
+
+    private static OutPacket mobChangeController(Mob mob, int controlMode) {
         final OutPacket outPacket = OutPacket.of(OutHeader.MobChangeController);
-        outPacket.encodeByte(forController);
+        outPacket.encodeByte(controlMode);
         outPacket.encodeInt(mob.getId()); // dwMobID
-        if (forController) {
+        if (controlMode != 0) {
             outPacket.encodeByte(1); // nCalcDamageIndex
             // CMobPool::SetLocalMob
             outPacket.encodeInt(mob.getTemplateId()); // dwTemplateID
@@ -52,8 +60,8 @@ public final class MobPacket {
     public static OutPacket mobMove(Mob mob, MobAttackInfo mai, MovePath movePath) {
         final OutPacket outPacket = OutPacket.of(OutHeader.MobMove);
         outPacket.encodeInt(mob.getId()); // dwMobID
-        outPacket.encodeByte(false); // bNotForceLandingWhenDiscard
-        outPacket.encodeByte(false); // bNotChangeAction
+        outPacket.encodeByte(mai.continueMovement); // bNotForceLandingWhenDiscard
+        outPacket.encodeByte(mai.continueMovement); // bNotChangeAction
         outPacket.encodeByte(mai.actionMask);
         outPacket.encodeByte(mai.actionAndDir);
         outPacket.encodeInt(mai.targetInfo);

@@ -295,15 +295,19 @@ public final class CalcDamage {
 
     public static int calcAccR(User user, int mobEva, int mobLevel) {
         // `anonymous namespace'::calc_accr
-        final int ar = user.getPassiveSkillData().getAr();
-        final int a = (int) Math.sqrt(getAcc(user));
+        return calcAccR(getAcc(user), user.getPassiveSkillData().getAr(), user.getLevel(), mobEva, mobLevel);
+    }
+
+    /** Same hit-rate math for a live attacker or a projected stat build. */
+    public static int calcAccR(int accuracy, int ar, int level, int mobEva, int mobLevel) {
+        final int a = (int) Math.sqrt(accuracy);
         final int b = (int) Math.sqrt(mobEva);
         int result = a - b + 100 + ar * (a - b + 100) / 100;
         if (result >= 100) {
             result = 100;
         }
-        if (mobLevel > user.getLevel()) {
-            final int c = 5 * (mobLevel - user.getLevel());
+        if (mobLevel > level) {
+            final int c = 5 * (mobLevel - level);
             result = Math.max(result - c, 0);
         }
         return result;
@@ -504,11 +508,11 @@ public final class CalcDamage {
         final BasicStat bs = user.getBasicStat();
         final SecondaryStat ss = user.getSecondaryStat();
         final PassiveSkillData psd = user.getPassiveSkillData();
-        final int baseAcc = (int) (bs.getLuk() + bs.getDex() * 1.2);
-        // nBaseACC + nACC + nIncACC
-        int acc = baseAcc + ss.getAcc() + getIncAcc(user);
-        // Apply accR
-        final int totalAccR = psd.getAccR() + ss.getItemAccR();
+        return accuracyFromStats(bs.getDex(), bs.getLuk(), ss.getAcc() + getIncAcc(user), psd.getAccR() + ss.getItemAccR());
+    }
+
+    public static int accuracyFromStats(int dex, int luk, int flatAccuracy, int totalAccR) {
+        int acc = (int) (luk + dex * 1.2) + flatAccuracy;
         if (totalAccR > 0) {
             acc += acc * totalAccR / 100;
         }

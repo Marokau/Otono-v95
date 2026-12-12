@@ -34,6 +34,53 @@ public final class LudibriumPQ extends ScriptHandler {
  public static Optional<Instance> instance(User user){
   return user.getField().getFieldStorage() instanceof InstanceFieldStorage storage&&storage.getInstance().getVariable("lpq").orElse("").equals("1")?Optional.of(storage.getInstance()):Optional.empty();
  }
+
+ public static boolean isBossLab(Field field){
+  return field.getFieldId()==BOSS && field.getFieldStorage() instanceof InstanceFieldStorage storage
+    && value(storage.getInstance(),"lpq_alishar_lab").equals("1");
+ }
+ public static void bossLab(User leader,String operation){
+  if(leader.isAutomated()||!"RaidFixture".equalsIgnoreCase(leader.getCharacterName()))return;
+  var active=instance(leader);
+  if(active.isEmpty()||!leader.isPartyBoss()||leader.hasDialog()){
+   leader.write(MessagePacket.system("Enter LPQ as the bot party leader and close any dialogue."));return;
+  }
+  var run=active.get();
+  var party=run.getUsers().stream().filter(user->user.getPartyId()==leader.getPartyId()).toList();
+  if(!party.contains(leader)||party.stream().anyMatch(user->user!=leader&&!user.isAutomated())){
+   leader.write(MessagePacket.system("Use a private LPQ crew with only you and your bots."));return;
+  }
+  if(operation.equalsIgnoreCase("stop")&&isBossLab(leader.getField())){
+   var exit=run.getChannelServerNode().getFieldById(EXIT).orElseThrow();
+   var point=exit.getRandomStartPoint().orElseThrow();
+   run.setVariable("failed","1");
+   for(User user:party)user.warp(exit,point,false,false);
+   run.getChannelServerNode().removeInstance(run);return;
+  }
+  if(!operation.equalsIgnoreCase("start")){
+   leader.write(MessagePacket.system("Use @lpqbosslab start or @lpqbosslab stop."));return;
+  }
+  if(leader.getFieldId()!=STAGE_1||party.size()<3||
+    party.stream().anyMatch(user->!participant(run,user)||user.getField()!=leader.getField())||
+    value(run,"ready_after").isEmpty()||value(run,"failed").equals("1")){
+   leader.write(MessagePacket.system("Start the lab with your full living crew in LPQ Stage One."));return;
+  }
+  var field=run.getFieldStorage().getFieldById(BOSS).orElseThrow();
+  var spawn=field.getPortalByName("st00");
+  var boss=field.getMobPool().getByTemplateId(9300012).filter(mob->mob.getHp()>0);
+  if(spawn.isEmpty()||boss.isEmpty()){
+   leader.write(MessagePacket.system("Alishar is not ready in this instance."));return;
+  }
+  run.setVariable("lpq_alishar_lab","1");
+  for(User user:party)user.warp(field,spawn.get(),false,false);
+  showBossHp(field);
+  leader.write(MessagePacket.system("Alishar lab: normal combat and trace, no rewards. Use @lpqbosslab stop to exit."));
+ }
+ private static void showBossHp(Field field){
+  kinoko.server.node.ServerExecutor.submit(field,()->field.getMobPool().getByTemplateId(9300012)
+    .filter(mob->mob.getHp()>0).ifPresent(mob->field.broadcastPacket(mob.lpqAlisharHpTag())));
+ }
+
  static String value(Instance instance,String key){return instance.getVariable(key).orElse("");}
  static int count(Instance instance,String key){String text=value(instance,key);return text.matches("\\d+")?Integer.parseInt(text):0;}
  public static boolean participant(Instance instance,User user){return Arrays.asList(value(instance,"roster").split(",")).contains(String.valueOf(user.getCharacterId()))&&user.getPartyId()==count(instance,"party_id")&&user.getHp()>0;}
@@ -48,7 +95,7 @@ public final class LudibriumPQ extends ScriptHandler {
   notice(instance,"LPQ: Stage "+stageLabel(map)+" is clear. Enter the opened door when ready.");
  }
  static String stageLabel(int field){return switch(field){case STAGE_1->"One";case BOX_STAGE->"Two";case STAGE_2->"Three";case STAGE_3->"Four";case STAGE_4->"Five";case STAGE_5->"Six";default->"Boss";};}
- static void notice(Instance instance,String text){for(User member:members(instance))member.write(WvsContext.scriptProgressMessage(text));}
+ static void notice(Instance instance,String text){for(User member:members(instance))kinoko.bot.CrewActions.progress(member, text);}
  @Script("party2_enter") public static void enter(ScriptManager sm){
   if(sm.getFieldId()!=LOBBY)return;
   int choice=sm.askMenu(PqDialogue.LPQ_LOBBY,Map.of(0,"I want to participate in the party quest.",1,"I want to find party members.",2,"I want to receive the Broken Glasses.",3,"I would like to hear more details.",4,"\r\n#eBotPQ Menu#n"));
@@ -88,6 +135,10 @@ public final class LudibriumPQ extends ScriptHandler {
     int x=n==original?300:-1200;var fh=field.getMapInfo().getFootholds().stream().filter(f->!f.isWall()&&x>=f.getX1()&&x<=f.getX2()).min(Comparator.comparingInt(f->Math.abs(f.getYFromX(x)-seed.getCy()))).orElseThrow();var mob=new Mob(MobProvider.getMobTemplate(seed.getTemplateId()).orElseThrow(),null,x,fh.getYFromX(x),fh.getSn());field.getMobPool().addMob(mob);
    }
   }
+  for(int room=1;room<=5;room++){
+   var field=instance.getFieldStorage().getFieldById(STAGE_2+room).orElseThrow();
+   instance.setVariable("dark_room_total_"+room,String.valueOf(field.getMobPool().getCount()));
+  }
   instance.setMobDefeatedHandler(mob->onDeath(instance,mob));instance.setUpdateHandler(LudibriumPQ::update);
  }
  @Script("party2_play") public static void play(ScriptManager sm){
@@ -121,15 +172,20 @@ public final class LudibriumPQ extends ScriptHandler {
   }
  }
  static void clearedDialogue(ScriptManager sm,String first,String second){sm.sayNext(first);sm.sayBoth(second);}
+ static String darkRoomProgress(Instance instance, Field roomField){
+  int room=roomField.getFieldId()-STAGE_2;
+  int remaining=roomField.getMobPool().getCount(), total=count(instance,"dark_room_total_"+room);
+  return "LPQ: Dark room "+room+" has "+remaining+"/"+total+" monsters remaining.";
+ }
  public static int darkRemaining(Instance instance){return java.util.stream.IntStream.rangeClosed(1,5).map(room->instance.getFieldStorage().getFieldById(STAGE_2+room).orElseThrow().getMobPool().getCount()).sum();}
  private static void onDeath(Instance instance,Mob mob){
   if(mob.getField().getFieldId()==STAGE_1&&mob.getField().getMobPool().isEmpty())clear(instance,1);
   if(mob.getField().getFieldId()>=STAGE_2+1&&mob.getField().getFieldId()<=STAGE_2+5){
-   notice(instance,"LPQ: Dark room "+(mob.getField().getFieldId()-STAGE_2)+" has "+mob.getField().getMobPool().getCount()+" monsters remaining. Total: "+darkRemaining(instance)+".");
+   notice(instance,darkRoomProgress(instance,mob.getField()));
    if(darkRemaining(instance)==0)clear(instance,2);
   }
   if(mob.getField().getFieldId()==STAGE_4&&mob.getTemplateId()==9300010)instance.setVariable("rombots",String.valueOf(count(instance,"rombots")+1));
-  if(mob.getField().getFieldId()==BOSS&&mob.getTemplateId()==9300012){instance.setVariable("boss_defeated","1");KerningPQRewards.prepare(instance);for(User member:members(instance))KerningPQRewards.show(member);
+  if(mob.getField().getFieldId()==BOSS&&mob.getTemplateId()==9300012){instance.setVariable("boss_defeated","1");if(isBossLab(mob.getField()))return;KerningPQRewards.prepare(instance);for(User member:members(instance))KerningPQRewards.show(member);
    notice(instance,"LPQ: Alishar is defeated. Choose a treasure box, receive your prize, then speak to the Violet Balloon to leave.");}
  }
  /** Only the native v95 Stage Two pass boxes use this lifecycle; other reactors keep their native behavior. */
@@ -175,7 +231,7 @@ public final class LudibriumPQ extends ScriptHandler {
     int row=index/3,column=index%3;String progress="maze_progress_"+user.getCharacterId();
     if(row!=count(instance,progress))return Travel.deny("Complete the preceding rows before trying this box.");
     boolean correct=!portal.getDestinationPortalName().equals("st00");
-    if(!correct){instance.setVariable(progress,"0");user.write(WvsContext.scriptProgressMessage("LPQ: That box was incorrect. Try again from the start."));return new Travel(STAGE_3,"st00",false,true,"");}
+    if(!correct){instance.setVariable(progress,"0");kinoko.bot.CrewActions.progress(user, "LPQ: That box was incorrect. Try again from the start.");return new Travel(STAGE_3,"st00",false,true,"");}
     // Fixed native route: no later-era glowing-box or random-route messages.
     instance.setVariable("row"+row,String.valueOf(column));instance.setVariable(progress,String.valueOf(row+1));
     if(row==14){clear(instance,3);return new Travel(STAGE_3,"next00",true,true,"");}
@@ -189,11 +245,13 @@ public final class LudibriumPQ extends ScriptHandler {
  }
  public static boolean handlePortal(User user,PortalInfo portal){
   var travel=resolvePortal(user,portal);if(travel==null)return false;
-  if(!travel.allowed){user.write(WvsContext.scriptProgressMessage("LPQ: "+travel.message));user.dispose();return true;}
+  if(!travel.allowed){kinoko.bot.CrewActions.progress(user, "LPQ: "+travel.message);user.dispose();return true;}
   var instance=instance(user).orElseThrow();var destination=instance.getFieldStorage().getFieldById(travel.field).orElseThrow();
   var point=destination.getPortalByName(travel.portal).orElseThrow();
   for(User member:travel.party?members(instance):List.of(user))member.warp(destination,point,false,false);
-  if(travel.field>STAGE_2&&travel.field<=STAGE_2+5)user.write(WvsContext.scriptProgressMessage("LPQ: This dark room has "+destination.getMobPool().getCount()+" monsters remaining."));
+  if(travel.field==BOSS)kinoko.server.node.ServerExecutor.submit(destination,()->destination.getMobPool()
+    .getByTemplateId(9300012).filter(mob->mob.getHp()>0).ifPresent(mob->destination.broadcastPacket(mob.lpqAlisharHpTag())));
+  if(travel.field>STAGE_2&&travel.field<=STAGE_2+5)kinoko.bot.CrewActions.progress(user,darkRoomProgress(instance,destination));
   return true;
  }
  @Script("stage6_portal")public static void mazeExit(ScriptManager sm){if(sm.getFieldId()==STAGE_3)handlePortal(sm.getUser(),sm.getField().getPortalByName("next00").orElseThrow());}
@@ -238,6 +296,7 @@ public final class LudibriumPQ extends ScriptHandler {
   String digits=String.valueOf(answer);for(int i=0;i<9;i++)if((selection.charAt(i)=='1')!=digits.contains(String.valueOf(i+1)))return false;return true;
  }
  static void finish(ScriptManager sm,Instance instance){
+  if(isBossLab(sm.getField())){sm.sayOk("This is a boss test. Use @lpqbosslab stop to leave.");return;}
   if(!value(instance,"boss_defeated").equals("1")){sm.sayOk(PqDialogue.lpqBubble(BOSS));return;}
   if(!instance.getRewards().orElseThrow().hasClaimed(sm.getUser().getCharacterId())){sm.sayOk("Choose your treasure box and receive your reward first.");KerningPQRewards.show(sm.getUser());return;}
   sm.sayNext(PqDialogue.LPQ_FINISHED);

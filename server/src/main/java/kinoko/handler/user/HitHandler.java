@@ -91,10 +91,21 @@ public final class HitHandler {
     }
 
     public static void handleAutomatedHit(User user, Mob mob, int attackIndex, int damage) {
+        handleAutomatedHit(user,mob,attackIndex,damage,true);
+    }
+
+    public static void handleAutomatedHit(User user, Mob mob, int attackIndex, int damage, boolean recoil) {
         if (!user.isAutomated()) throw new IllegalArgumentException("Automated hits require a crew character");
         final HitInfo hit = new HitInfo();
         hit.attackIndex = attackIndex; hit.damage = damage; hit.mobId = mob.getId(); hit.templateId = mob.getTemplateId();
-        hit.dir = (byte) (mob.getX() < user.getX() ? 1 : 0); hit.knockback = 1;
+        hit.dir = (byte) (mob.getX() < user.getX() ? 1 : 0); hit.knockback = (byte)(recoil ? 1 : 0);
+        if (attackIndex < 0 && user.getSecondaryStat().hasOption(CharacterTemporaryStat.PowerGuard)) {
+            hit.reflectMobId = mob.getId();
+            hit.reflectMobX = (short)mob.getX();
+            hit.reflectMobY = (short)mob.getY();
+            hit.powerGuard = 1;
+            hit.reflect = 1;
+        }
         if (attackIndex >= 0) handleMobAttack(user, hit);
         handleHit(user, hit);
     }
@@ -186,6 +197,14 @@ public final class HitHandler {
         hitInfo.finalDamage = damage - powerGuardReduce - mesoGuardReduce - achillesReduce - comboBarrierReduce - magicGuardReduce - magicShieldReduce - blueAuraReduce;
         log.debug("Hit delta : {} = {} - {} - {} - {} - {} - {} - {} - {}", hitInfo.finalDamage, damage, powerGuardReduce, mesoGuardReduce, achillesReduce, comboBarrierReduce, magicGuardReduce, magicShieldReduce, blueAuraReduce);
 
+        // Trace real HP loss rather than inferring a hit from the boss animation.
+        final Mob labBoss = hitInfo.attackIndex == 0 && hitInfo.templateId == 9300003
+                && !kinoko.bot.KpqBossLab.mode(user.getField()).isEmpty()
+                ? user.getField().getMobPool().getById(hitInfo.mobId)
+                        .filter(mob -> mob.getTemplateId() == 9300003).orElse(null)
+                : null;
+        final int hpBefore = labBoss != null ? user.getHp() : 0;
+
         // Process hit damage
         if (hitInfo.finalDamage > 0) {
             user.addHp(-hitInfo.finalDamage);
@@ -194,6 +213,12 @@ public final class HitHandler {
             user.addMp(-hitInfo.mpDamage);
         }
         user.getField().broadcastPacket(UserRemote.hit(user, hitInfo), user);
+
+        if (labBoss != null) {
+            labBoss.traceKingSlime("lab-quake-hit:" + (user.isAutomated() ? "bot" : "human")
+                    + ":reported=" + damage + ":hpLoss=" + (hpBefore - user.getHp())
+                    + ":at=" + user.getX() + "," + user.getY());
+        }
 
         // Process on hit effects
         handleGuardian(user, hitInfo);

@@ -59,6 +59,10 @@ public final class WzProperty extends WzSerialize {
         WzReader.readStringBlock(parent, buffer);
         buffer.position(buffer.position() + 2); // reserved
 
+        return readItems(parent, buffer);
+    }
+
+    static SequencedMap<String, Object> readItems(WzImage parent, ByteBuffer buffer) {
         final SequencedMap<String, Object> items = new LinkedHashMap<>();
         final int size = WzReader.readCompressedInt(buffer);
         for (int i = 0; i < size; i++) {

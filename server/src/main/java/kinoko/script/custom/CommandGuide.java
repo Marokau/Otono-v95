@@ -27,11 +27,8 @@ public final class CommandGuide extends ScriptHandler {
                 entries.put(i, CommandProcessor.getHelpString(featured.get(i)).strip().split("[| ]", 2)[0]);
             }
             entries.put(otherCommands, "\r\nAll Other Commands");
-            entries.put(otherCommands + 1, "\r\nClose");
+
             final int selected = sm.askMenu("#eOtono Commands#n\r\nChoose a command to see what it does.\r\n", entries);
-            if (selected == otherCommands + 1) {
-                return;
-            }
             if (selected == otherCommands) {
                 final List<Method> inherited = commands.stream().filter(method -> !isOtonoCommand(method)).toList();
                 final Map<Integer, String> otherEntries = new LinkedHashMap<>();

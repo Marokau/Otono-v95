@@ -11,6 +11,7 @@ public final class MobAttackInfo {
     public List<Tuple<Integer, Integer>> multiTargetForBall;
     public List<Integer> randTimeForAreaAttack;
 
+    public boolean continueMovement;
     public boolean isAttack;
     public boolean isSkill;
 }

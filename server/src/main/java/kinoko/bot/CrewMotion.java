@@ -17,6 +17,54 @@ public final class CrewMotion {
     public static void cancel(User user) {
         Runner prior=active.remove(user.getCharacterId());if(prior!=null&&!prior.result.isDone()){prior.stopAtCurrent();prior.result.complete(false);}
     }
+    /** Cancel only this caller's route, never a replacement or forced knockback. */
+    static void cancel(User user, CompletableFuture<Boolean> expected) {
+        Runner prior = active.get(user.getCharacterId());
+        if (prior != null && prior.result == expected && active.remove(user.getCharacterId(), prior)
+                && !prior.result.isDone()) {
+            prior.stopAtCurrent();
+            prior.result.complete(false);
+        }
+    }
+    static boolean hasPendingMove(User user) {
+        Runner runner = active.get(user.getCharacterId());
+        return runner != null && !runner.result.isDone();
+    }
+    /**
+     * A WZ portal can be authored a few pixels below the floor it is meant to land on.
+     * At the recorded portal only, normalize that unsupported entry to the adjacent floor
+     * using a normal standing movement update. Never pull a falling character through a platform.
+     */
+    static boolean settlePortalSupport(User user) {
+        Field field = user.getField();
+        if (field == null || user.getFoothold() != 0 || hasPendingMove(user)) return false;
+        ServerExecutor.lockExecutor(field);
+        try {
+            if (user.getField() != field || user.getFoothold() != 0 || hasPendingMove(user)
+                    || user.getHp() <= 0 || user.getClient().getUser() != user || !user.getClient().getChannel().isActive()
+                    || (!user.isAutomated() && !(user.getClient().getChannel() instanceof CrewChannel))
+                    || user.getCharacterStat().getPosMap() != field.getFieldId()
+                    || field.getMapInfo().isSwim() || field.getMapInfo().isFly()) return false;
+            int x = user.getX(), y = user.getY();
+            var portal = field.getPortalById(Byte.toUnsignedInt(user.getCharacterStat().getPortal()));
+            if (portal.isEmpty() || portal.get().getX() != x || portal.get().getY() != y) return false;
+            var support = field.getFootholdBelow(x, y - 4);
+            if (support.isEmpty()) return false;
+            int groundY = support.get().getYFromX(x);
+            if (groundY >= y) return false; // Already legal, or gravity can reach a floor below.
+            var grounded = new MoveElem((byte) 0);
+            grounded.setX((short) x);
+            grounded.setY((short) groundY);
+            grounded.setFh((short) support.get().getSn());
+            grounded.setMoveAction((byte) (4 | (user.isLeft() ? 1 : 0)));
+            var correction = new MovePath((short) x, (short) y, (short) 0, (short) 0, List.of(grounded));
+            correction.applyTo(user);
+            field.broadcastPacket(UserRemote.move(user, correction), user);
+            return true;
+        } finally {
+            ServerExecutor.unlockExecutor(field);
+        }
+    }
     public static boolean isMoving(User user) { return active.containsKey(user.getCharacterId()); }
     public static void knockback(User user,int direction) {
         cancel(user);if(user.getHp()<=0)return;
@@ -57,13 +105,21 @@ public final class CrewMotion {
         var result=new CompletableFuture<Boolean>();var runner=new Runner(user,field,frames,result);runner.forced=true;
         active.put(user.getCharacterId(),runner);result.whenComplete((success,error)->active.remove(user.getCharacterId(),runner));runner.step();
     }    public static CompletableFuture<Boolean> moveTo(User user,CrewNavigation graph,int target) {
+        return moveTo(user,graph,target,null);
+    }
+    static CompletableFuture<Boolean> moveTo(User user,CrewNavigation graph,int target,java.util.function.Predicate<CrewNavigation.Point> allowed) {
+        return moveTo(user,graph,target,allowed,null);
+    }
+    static CompletableFuture<Boolean> moveTo(User user,CrewNavigation graph,int target,java.util.function.Predicate<CrewNavigation.Point> allowed,
+                                              java.util.function.Predicate<CrewNavigation.Point> liveGuard) {
         if(!user.isAutomated() && !(user.getClient().getChannel() instanceof CrewChannel))throw new IllegalArgumentException("Only dedicated automated characters may use crew movement");
         cancel(user);
         var result=new CompletableFuture<Boolean>();
         var field=user.getField();var frames=new ArrayList<CrewNavigation.Frame>();
         int rope=-1;
-        for(int i=0;i<graph.points().size();i++){
-            var point=graph.points().get(i);
+        var nodes=graph.points();
+        for(int i=0;i<nodes.size();i++){
+            var point=nodes.get(i);
             if((point.motion()==CrewNavigation.Motion.ROPE||point.motion()==CrewNavigation.Motion.LADDER)&&point.x()==user.getX()&&Math.abs(point.y()-user.getY())<=1 && user.getFoothold()<=0){rope=i;break;}
         }
         var physics=MapProvider.getPhysicsConstants();int from=rope;
@@ -95,16 +151,18 @@ public final class CrewMotion {
                 frames.add(new CrewNavigation.Frame(new CrewNavigation.Point(x,fh.getYFromX(x),fh.getSn(),CrewNavigation.Motion.WALK),Integer.signum(change)*(int)speed,0,CrewNavigation.FRAME_MS));
             }
         }
-        var route=graph.route(from,target);
+        if(allowed!=null && frames.stream().anyMatch(f->!allowed.test(f.point())))return CompletableFuture.completedFuture(false);
+        var route=graph.route(from,target,allowed);
         if(from!=target&&route.isEmpty()){result.complete(false);return result;}
         route.forEach(edge->frames.addAll(edge.frames()));
-        var runner=new Runner(user,field,frames,result);active.put(user.getCharacterId(),runner);
+        var runner=new Runner(user,field,frames,result);runner.liveGuard=liveGuard;active.put(user.getCharacterId(),runner);
         result.whenComplete((success,error)->active.remove(user.getCharacterId(),runner));
         runner.step();return result;
     }
     private static final class Runner {
         final User user;final Field field;final List<CrewNavigation.Frame> frames;final CompletableFuture<Boolean> result;
         int index,publishedUntil;int expectedX,expectedY;boolean forced,paused;
+        java.util.function.Predicate<CrewNavigation.Point> liveGuard;
         final long startedNanos=System.nanoTime();final long[] frameEnds;long pausedSinceNanos,pausedNanos;
         Runner(User user,Field field,List<CrewNavigation.Frame> frames,CompletableFuture<Boolean> result){this.user=user;this.field=field;this.frames=frames;this.result=result;expectedX=user.getX();expectedY=user.getY();frameEnds=new long[frames.size()];long elapsed=0;for(int n=0;n<frames.size();n++){elapsed+=TimeUnit.MILLISECONDS.toNanos(frames.get(n).milliseconds());frameEnds[n]=elapsed;}}
         MoveElem element(CrewNavigation.Frame frame,boolean left){
@@ -125,7 +183,9 @@ public final class CrewMotion {
         void publishWindow(){
             var elements=new ArrayList<MoveElem>();int duration=0,x=user.getX(),y=user.getY();boolean left=user.isLeft();publishedUntil=index;
             while(publishedUntil<frames.size()&&duration<400){
-                var frame=frames.get(publishedUntil++);duration+=frame.milliseconds();
+                var frame=frames.get(publishedUntil);
+                if(liveGuard!=null&&!liveGuard.test(frame.point()))break;
+                publishedUntil++;duration+=frame.milliseconds();
                 if(!forced&&frame.vx()!=0)left=frame.vx()<0;
                 // Zero-length graph joins update server footholds but must not create an idle animation.
                 boolean junction=frame.milliseconds()<=1&&frame.vx()==0&&frame.vy()==0&&frame.point().x()==x&&frame.point().y()==y;
@@ -156,6 +216,9 @@ public final class CrewMotion {
                     ServerExecutor.schedule(user,()->{if(!active.containsKey(user.getCharacterId())&&user.getX()==endX&&user.getY()==endY)stopAtCurrent();},40,TimeUnit.MILLISECONDS);
                     return;
                 }
+                if(liveGuard!=null&&!liveGuard.test(frames.get(index).point())){
+                    stopAtCurrent();active.remove(user.getCharacterId(),this);result.complete(false);return;
+                }
                 // Stream a short continuous native path; retain fine-grained server simulation for damage/stuns.
                 if(index>=publishedUntil||paused){publishWindow();paused=false;}
                 var frame=frames.get(index);boolean left=forced||frame.vx()==0?user.isLeft():frame.vx()<0;
@@ -164,6 +227,10 @@ public final class CrewMotion {
                     if(result.isDone())return;
                     if(user.getField()!=field||!user.getClient().getChannel().isActive()||user.getHp()<=0||user.getX()!=expectedX||user.getY()!=expectedY){result.complete(false);return;}
                     if(!forced&&user.getSecondaryStat().hasOption(kinoko.world.user.stat.CharacterTemporaryStat.Stun)){step();return;}
+                    // The encounter can change while this step is queued (e.g. the last arm dies).
+                    if(liveGuard!=null&&!liveGuard.test(frame.point())){
+                        stopAtCurrent();active.remove(user.getCharacterId(),this);result.complete(false);return;
+                    }
                     path.applyTo(user);expectedX=user.getX();expectedY=user.getY();index++;
                     if (!forced) CrewEncounters.checkMovingContact(user);
                     step();

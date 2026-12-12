@@ -15,6 +15,7 @@ public final class MobProvider implements WzProvider {
     public static final Path MOB_WZ = Path.of(ServerConfig.WZ_DIRECTORY, "Mob.wz");
     private static final Map<Integer, MobTemplate> mobTemplates = new HashMap<>();
     private static final Map<Integer, Set<Integer>> questCountGroups = new HashMap<>();
+    private static final Map<Integer,Integer> massacreCoolChance = new HashMap<>();
 
     public static void initialize() {
         try (final WzPackage source = WzPackage.from(MOB_WZ)) {
@@ -33,6 +34,10 @@ public final class MobProvider implements WzProvider {
         return questCountGroups.getOrDefault(mobId, Set.of());
     }
 
+    public static int getMassacreCoolChance(int mobId) {
+        return massacreCoolChance.getOrDefault(mobId,0);
+    }
+
     private static void loadMobTemplates(WzPackage source) throws ProviderError {
         final Map<Integer, WzProperty> mobProperties = new HashMap<>(); // mobId -> mobProperty
         final Map<Integer, Tuple<Integer, WzProperty>> linkedMobs = new HashMap<>(); // mobId -> link, infoProp
@@ -42,6 +47,8 @@ public final class MobProvider implements WzProvider {
             if (!(mobEntry.getValue().getItem("info") instanceof WzProperty infoProp)) {
                 throw new ProviderError("Failed to resolve info property");
             }
+            int coolChance=WzProvider.getInteger(infoProp.get("coolDamageProb"),0);
+            if(coolChance>0)massacreCoolChance.put(mobId,Math.min(coolChance,100));
             if (infoProp.getItems().containsKey("link")) {
                 linkedMobs.put(mobId, Tuple.of(WzProvider.getInteger(infoProp.get("link")), infoProp));
                 continue;

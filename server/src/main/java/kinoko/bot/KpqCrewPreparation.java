@@ -32,7 +32,9 @@ public final class KpqCrewPreparation {
     public enum Role {
         SWORD(Job.WARRIOR,"Sword",10,WeaponType.TH_SWORD,new int[]{1001004,1000006,1001005,1001003}),
         MAGE(Job.MAGICIAN,"Mage",8,WeaponType.STAFF,new int[]{2001005,2001002,2000006,2001003,2001004}),
-        ARCHER(Job.ARCHER,"Archer",10,WeaponType.BOW,new int[]{3001005,3000001,3000002,3001003,3001004});
+        ARCHER(Job.ARCHER,"Archer",10,WeaponType.BOW,new int[]{3001005,3000001,3000002,3001003,3001004}),
+        THIEF(Job.ROGUE,"Thief",10,WeaponType.DAGGER,new int[]{4001334,4000000,4001003}),
+        PIRATE(Job.PIRATE,"Pirate",10,WeaponType.KNUCKLE,new int[]{5001002,5001001,5000000});
         public final Job job;
         public final String label;
         final int advanceLevel;
@@ -82,6 +84,8 @@ public final class KpqCrewPreparation {
         switch(role) {
             case SWORD -> { int dex=Math.min(Math.max(0,cs.getLevel()+5-cs.getBaseDex()),available);cs.setBaseDex((short)(cs.getBaseDex()+dex));cs.setBaseStr((short)(cs.getBaseStr()+available-dex)); }
             case MAGE -> { int luk=Math.min(Math.max(0,cs.getLevel()+3-cs.getBaseLuk()),available);cs.setBaseLuk((short)(cs.getBaseLuk()+luk));cs.setBaseInt((short)(cs.getBaseInt()+available-luk)); }
+            case PIRATE -> { int dex=Math.min(Math.max(0,cs.getLevel()-cs.getBaseDex()),available);cs.setBaseDex((short)(cs.getBaseDex()+dex));cs.setBaseStr((short)(cs.getBaseStr()+available-dex)); }
+            case THIEF -> { int dex=Math.min(Math.max(0,cs.getLevel()*2-cs.getBaseDex()),available);cs.setBaseDex((short)(cs.getBaseDex()+dex));cs.setBaseLuk((short)(cs.getBaseLuk()+available-dex)); }
             case ARCHER -> { int str=Math.min(Math.max(0,cs.getLevel()+5-cs.getBaseStr()),available);cs.setBaseStr((short)(cs.getBaseStr()+str));cs.setBaseDex((short)(cs.getBaseDex()+available-str)); }
         }
         cs.setAp((short)0);
@@ -89,7 +93,7 @@ public final class KpqCrewPreparation {
 
     private static void advance(CharacterStat cs,Role role) {
         int total=cs.getBaseStr()+cs.getBaseDex()+cs.getBaseInt()+cs.getBaseLuk()+cs.getAp();
-        cs.setBaseStr((short)(role==Role.SWORD?35:4));cs.setBaseDex((short)(role==Role.ARCHER?25:4));
+        cs.setBaseStr((short)(role==Role.SWORD?35:4));cs.setBaseDex((short)(role==Role.ARCHER||role==Role.THIEF?25:role==Role.PIRATE?20:4));
         cs.setBaseInt((short)(role==Role.MAGE?20:4));cs.setBaseLuk((short)4);
         cs.setAp((short)(total-cs.getBaseStr()-cs.getBaseDex()-cs.getBaseInt()-cs.getBaseLuk()));
         cs.setJob(role.job.getJobId());cs.getSp().setNonExtendSp(1);
@@ -113,7 +117,11 @@ public final class KpqCrewPreparation {
     }
 
     public static void equip(User user,Role role) { equip(user,role,LEVEL); }
-    static void equip(User user,Role role,int levelCap) {
+    static void equip(User user,Role role,int levelCap) { equip(user,role,levelCap,false); }
+    static void equip(User user,Role role,int levelCap,boolean keepMatchingGear) {
+        equip(user,role,levelCap,keepMatchingGear,role.weapon);
+    }
+    static void equip(User user,Role role,int levelCap,boolean keepMatchingGear,WeaponType weapon) {
         allocate(user.getCharacterStat(),role);
         for(int skill:role.skills)learn(user.getCharacterData(),skill,SkillProvider.getSkillInfoById(skill).orElseThrow().getMaxLevel());
         user.updatePassiveSkillData();user.validateStat();
@@ -121,20 +129,24 @@ public final class KpqCrewPreparation {
             // An overall occupies the pants position too.
             Item clothes=user.getInventoryManager().getEquipped().getItem(BodyPart.CLOTHES.getValue());
             if(part==BodyPart.PANTS && clothes!=null && clothes.getItemId()/10000==105) continue;
-            ItemProvider.getItemInfos().stream().filter(ii -> suitable(user,role,part,ii,levelCap))
+            ItemProvider.getItemInfos().stream().filter(ii -> suitable(user,role,part,ii,levelCap,weapon))
                     .max(Comparator.comparingInt(ItemInfo::getReqLevel)
                             .thenComparingInt(ii -> ii.getInfo(role==Role.MAGE?ItemInfoType.incMAD:ItemInfoType.incPAD))
                             .thenComparingInt(ii -> -ii.getItemId()))
-                    .ifPresent(ii -> user.getInventoryManager().getEquipped().putItem(part.getValue(),ii.createItem(user.getNextItemSn())));
+                    .ifPresent(ii -> {
+                        var worn=user.getInventoryManager().getEquipped().getItem(part.getValue());
+                        if(!keepMatchingGear || worn==null || worn.getItemId()!=ii.getItemId())
+                            user.getInventoryManager().getEquipped().putItem(part.getValue(),ii.createItem(user.getNextItemSn()));
+                    });
             user.updatePassiveSkillData();user.validateStat();
         }
         if(user.getInventoryManager().getEquipped().getItem(BodyPart.WEAPON.getValue())==null) throw new IllegalStateException("No suitable weapon for "+role);
         restock(user,role);
     }
 
-    private static boolean suitable(User user,Role role,BodyPart part,ItemInfo ii,int levelCap) {
+    private static boolean suitable(User user,Role role,BodyPart part,ItemInfo ii,int levelCap,WeaponType weapon) {
         if(ii.isCash() || ii.getReqLevel()>levelCap || !ItemConstants.isCorrectBodyPart(ii.getItemId(),part,user.getGender())) return false;
-        if(part==BodyPart.WEAPON && WeaponType.getByItemId(ii.getItemId())!=role.weapon) return false;
+        if(part==BodyPart.WEAPON && WeaponType.getByItemId(ii.getItemId())!=weapon) return false;
         String name=StringProvider.getItemName(ii.getItemId());
         if(name==null || name.matches("(?i).*(astaroth|zakum|bandana|snowboard|valentine|christmas|timeless|reverse|maple |wolf|raven).*$")) return false;
         var stats=user.getBasicStat();
@@ -163,3 +175,4 @@ public final class KpqCrewPreparation {
         }
     }
 }
+

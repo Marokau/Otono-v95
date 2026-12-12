@@ -26,10 +26,18 @@ public final class UserRemote {
     }
 
     public static OutPacket attack(User user, Attack attack) {
+        return encodeAttack(user.getCharacterId(), user.getLevel(), attack, true);
+    }
+
+    public static OutPacket attackSwing(User user, Attack attack) {
+        return encodeAttack(user.getCharacterId(), user.getLevel(), attack, false);
+    }
+
+    static OutPacket encodeAttack(int characterId, int level, Attack attack, boolean includeHits) {
         final OutPacket outPacket = OutPacket.of(attack.getHeaderType());
-        outPacket.encodeInt(user.getCharacterId());
-        outPacket.encodeByte(attack.mask); // nDamagePerMob | (16 * nMobCount)
-        outPacket.encodeByte(user.getLevel()); // nLevel
+        outPacket.encodeInt(characterId);
+        outPacket.encodeByte(includeHits ? attack.mask : 0);
+        outPacket.encodeByte(level);
         outPacket.encodeByte(attack.slv);
         if (attack.slv != 0) {
             outPacket.encodeInt(attack.skillId);
@@ -46,7 +54,7 @@ public final class UserRemote {
             outPacket.encodeByte(attack.attackSpeed);
             outPacket.encodeByte(attack.mastery);
             outPacket.encodeInt(attack.bulletItemId);
-            for (AttackInfo ai : attack.getAttackInfo()) {
+            for (AttackInfo ai : includeHits ? attack.getAttackInfo() : java.util.List.<AttackInfo>of()) {
                 outPacket.encodeInt(ai.mobId);
                 if (ai.mobId == 0) {
                     continue;

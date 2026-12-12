@@ -2,7 +2,7 @@
 
 Otono is my personal MapleStory v95 server. I started it to explore this era of MapleStory at my own pace and to get as close as I can to how GMS v95 played at the time, early 2011.
 
-Kerning City PQ and Ludibrium PQ are playable with a human party or a dedicated bot crew. Open `@wherelevel` and choose **Party Quests** to reach either entrance. Speak to Lakelis for Kerning or the Red Sign for Ludibrium.
+Eight Party Quests and the normal Zakum battle are playable with dedicated bot crews. Open `@wherelevel` and choose **Party Quests**, then talk to the entrance NPC. The **BotPQ Menu** is below the regular options. Mycelium overworld bots are experimental.
 
 You can check out [Otono v83](https://github.com/Marokau/Otono-v83) for an example of the finished party quest experience.
 
@@ -53,4 +53,4 @@ Use `@monsterbook` to identify nearby monster types, search names or IDs, and in
 
 ## Updating
 
-For the one-time transition from v0.3.0, extract **Otono-v95-Launcher-Update.zip** into your Otono folder, replacing its two launcher files. Then click **Check for Updates**. After v0.3.1, use that button for future releases; the latest complete update is downloaded automatically. Saved characters, installed game archives and config values are preserved. See [v0.3.1 instructions](docs/v0.3.1.md).
+On v0.3.1 or later, click **Check for Updates** to download the latest complete update. Saved characters, installed game archives and config values are preserved. If your launcher cannot update to v0.4.0, use the fresh install in a separate folder and keep your old installation if you want to retain its saves.

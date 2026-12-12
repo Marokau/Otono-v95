@@ -310,6 +310,14 @@ public final class AttackHandler {
             return;
         }
 
+        if (kinoko.script.party.PyramidPQ.isRageSkill(attack.skillId)) {
+            if (kinoko.script.party.PyramidPQ.tryRage(user,attack.skillId)) {
+                attack.slv=1;
+                user.getField().broadcastPacket(UserRemote.attack(user,attack),user);
+            }
+            return;
+        }
+
         // Set skill level
         if (attack.skillId != 0) {
             attack.slv = user.getSkillLevel(attack.skillId);
@@ -495,6 +503,19 @@ public final class AttackHandler {
             }
         }
 
+        final var quietField = user.getField();
+        final String labPlayback = !user.isAutomated() ? "visible"
+                : kinoko.bot.KpqKingSlime.usesNativeCrew(quietField) ? "split"
+                : kinoko.bot.KpqBossLab.botPlayback(quietField);
+        final Mob labTarget = !labPlayback.equals("visible") && !attack.getAttackInfo().isEmpty()
+                ? quietField.getMobPool().getById(attack.getAttackInfo().getFirst().mobId)
+                    .filter(mob -> mob.getTemplateId() == 9300003 &&
+                            attack.getAttackInfo().stream().allMatch(hit -> hit.mobId == mob.getId()))
+                    .orElse(null) : null;
+        final User quietObserver = labTarget == null || labTarget.getController() == null
+                || labTarget.getController().isAutomated() ? null : labTarget.getController();
+        final int labHpBefore = labTarget == null ? 0 : labTarget.getHp();
+
         // Process attack
         int hpGain = 0;
         int mpGain = 0;
@@ -567,7 +588,25 @@ public final class AttackHandler {
         }
 
         // Broadcast packet
-        user.getField().broadcastPacket(UserRemote.attack(user, attack), user);
+        if (quietObserver == null || user.getField() != quietField) {
+            user.getField().broadcastPacket(UserRemote.attack(user, attack), user);
+        } else {
+            final var playback = UserRemote.attack(user, attack);
+            quietField.getUserPool().forEach(viewer -> {
+                if (viewer != user && viewer != quietObserver) viewer.write(playback);
+            });
+            if (labPlayback.equals("swing") || labPlayback.equals("split")) {
+                quietObserver.write(UserRemote.attackSwing(user, attack));
+                final int applied = labHpBefore - labTarget.getHp();
+                if (labPlayback.equals("split") && applied > 0) {
+                    quietObserver.write(MobPacket.mobDamaged(labTarget, applied));
+                }
+            }
+        }
+
+        if (quietObserver == null && attack.getMobCount() > 0 && user.isAutomated()) {
+            kinoko.script.party.MagatiaPQ.playCrewCastSound(user, attack.skillId);
+        }
 
         // Process hp/mp gains
         if (hpGain > 0) {

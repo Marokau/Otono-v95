@@ -124,6 +124,7 @@ public final class QuestInfo {
     }
 
     public boolean canStartQuest(User user) {
+        if (!DualBladeQuestGate.canStart(user, questId) || !AranSecondJobGate.canStart(user, questId)) return false;
         if (user.getQuestManager().hasQuestStarted(questId)) {
             return false;
         }
@@ -161,6 +162,7 @@ public final class QuestInfo {
     }
 
     public boolean canCompleteQuest(User user) {
+        if (!DualBladeQuestGate.canComplete(user, questId) || !AranSecondJobGate.canComplete(user, questId)) return false;
         if (!user.getQuestManager().hasQuestStarted(questId)) {
             return false;
         }

@@ -4,7 +4,7 @@ Open `Otono.cmd` at the project root. Install a compatible game in `game` or `ga
 
 ## Updating
 
-For the first upgrade from v0.3.0, extract Otono-v95-Launcher-Update.zip into the project root, replacing its two launcher files. Then use Check for Updates. Fresh v0.3.1 installs already have the corrected updater.
+For v0.4.0, use Check for Updates from v0.3.1 or later. If your launcher cannot update, use the fresh install in a separate folder; no separate launcher patch is shipped for this release.
 
 Later releases use the same Check for Updates button and one complete release payload. The launcher reads GitHub's latest stable release, verifies GitHub's SHA-256 asset digests, asks for confirmation and installs the payload. Close the game and server before updating. Reopen the launcher when done.
 
@@ -14,6 +14,6 @@ Startup adds missing QUEST_EXP_RATE and PQ_EXP_RATE settings at 1 without replac
 
 ## Release packaging
 
-After reviewing and tagging a release, run `python launcher/packaging/build-update.py vX.Y.Z <output-folder>` from the repository. This builds the JAR from the reviewed tag and creates Otono-v95-Update.zip, Otono-v95-Update.json and Otono-v95-Launcher-Update.zip. Attach all three before marking the release latest. No per-starting-version patch ZIPs are needed.
+After reviewing and tagging a release, run `python launcher/packaging/build-update.py vX.Y.Z <output-folder>` from the repository. This builds the JAR from the reviewed tag. For v0.4.0, attach the update ZIP and its matching JSON together, plus the separate fresh-install ZIP. Do not attach the legacy launcher bridge even if the packaging tool produces it.
 
 Use `--candidate` only for a local working-tree build before publication. `python launcher/packaging/test-universal-update.py <output-folder>` exercises the transition, later updates and preservation on disposable snapshots. Distinguish these controlled transport/UI tests from the actual GitHub online regression in test-online-update.py.

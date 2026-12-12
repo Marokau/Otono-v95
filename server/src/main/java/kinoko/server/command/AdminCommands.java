@@ -52,6 +52,12 @@ import java.lang.reflect.Method;
 import java.util.*;
 
 public final class AdminCommands {
+    @Command(value = "mycelium", description = "Starts, lists, or stops the local Channel 1 Mycelium starter preview.")
+    public static void mycelium(User user, String[] args) {
+        kinoko.bot.MyceliumPreview.command(user, args);
+    }
+
+
     @Command(value = { "wherelevel", "pqguide" }, description = "Opens the party quest guide.")
     public static void whereLevel(User user, String[] args) {
         if (user.isAutomated()) return;

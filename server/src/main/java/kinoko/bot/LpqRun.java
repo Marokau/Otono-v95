@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 import java.util.function.Predicate;
 
 /** Human-led LPQ. All traversal uses native portals or physical movement; the crew knows the fixed box route. */
-public final class LpqRun {
+public final class LpqRun implements TowerCrewService.Run {
  public record Member(User user,KpqCrewPreparation.Role role){}
  private final User leader;private final List<Actor> actors;
  private final CrewEncounters encounters=new CrewEncounters();
@@ -29,14 +29,19 @@ public final class LpqRun {
  private Instance instance;private long startAfter=System.currentTimeMillis()+2000;private boolean mathReady;
  private static final class Actor{
   final User user;final KpqCrewPreparation.Role role;CompletableFuture<Boolean> movement=CompletableFuture.completedFuture(true);
+  final CrewSupport support;
   int fieldId,target=-1,goal=-1,room;long nextAction,nextPotion,ailmentSince;boolean roomEntered;
-  Actor(Member member){user=member.user;role=member.role;room=role==KpqCrewPreparation.Role.MAGE?1:role==KpqCrewPreparation.Role.SWORD?4:5;}
+  Actor(Member member){user=member.user;role=member.role;support=new CrewSupport(user);room=role==KpqCrewPreparation.Role.MAGE?1:role==KpqCrewPreparation.Role.SWORD?4:5;}
  }
  public LpqRun(User leader,List<Member> members){this.leader=leader;actors=members.stream().map(Actor::new).toList();}
  private static String value(Instance i,String key){return i.getVariable(key).orElse("");}
  private static int number(Instance i,String key){String s=value(i,key);return s.matches("\\d+")?Integer.parseInt(s):0;}
  public void update(){
   long now=System.currentTimeMillis();if(now<startAfter)return;
+  if(leader.getFieldId()==LudibriumPQ.LOBBY){
+   for(var a:actors)a.support.tickLobby(leader,LudibriumPQ.LOBBY,now,java.time.Instant.now());
+   // The old instance still owns any crew who need to take the exit.
+  }
   if(leader.getField().getFieldStorage() instanceof InstanceFieldStorage storage&&value(storage.getInstance(),"lpq").equals("1")&&instance!=storage.getInstance()){
    instance=storage.getInstance();introductions.clear();clears.clear();mathReady=false;
    for(var a:actors){a.fieldId=0;a.room=a.role==KpqCrewPreparation.Role.MAGE?1:a.role==KpqCrewPreparation.Role.SWORD?4:5;a.roomEntered=false;}
@@ -58,6 +63,7 @@ public final class LpqRun {
    if(u.hasDialog()||now<a.nextAction||u.getSecondaryStat().hasOption(CharacterTemporaryStat.Stun))continue;
    if(a.role==KpqCrewPreparation.Role.MAGE&&!u.getSecondaryStat().hasOption(CharacterTemporaryStat.MagicGuard)&&!u.getSecondaryStat().hasOption(CharacterTemporaryStat.Seal)){CrewActions.buff(u,2001002);a.nextAction=now+900;continue;}
    if(a.movement.isDone()&&CrewMotion.isMoving(u))continue;
+   if(!CrewMotion.isMoving(u) && a.support.tick(now,java.time.Instant.now()).cast()){a.nextAction=now+900;continue;}
    if(!a.movement.isDone()){
     if(a.target>0&&u.getField().getMobPool().getById(a.target).isEmpty()&&u.getField().getReactorPool().getById(a.target).map(Reactor::isLastState).orElse(true)){CrewMotion.cancel(u);a.target=-1;}else continue;
    }
@@ -83,12 +89,11 @@ public final class LpqRun {
   case LudibriumPQ.STAGE_3->"Box route: "+BOX_LABELS+". Follow the numbers on the boxes from the bottom up.";
   case LudibriumPQ.STAGE_4->"Stage Five: We will defeat the Rombots and their summons. Afterwards, ask the Sky-Blue Balloon to check.";
   case LudibriumPQ.STAGE_5->"Stage Six: Ask the Blue Balloon for an equation. We will stand on the answer digits, then you can ask it to check. Please stay beside the balloon.";
-  case LudibriumPQ.BOSS->"Boss Stage: We will fight Alishar and his summons. All ground loot is yours. Choose your treasure box afterwards, then speak to the Violet Balloon to leave.";
+  case LudibriumPQ.BOSS->LudibriumPQ.isBossLab(leader.getField())?"Alishar lab: no loot or clear rewards.":"Boss Stage: We will fight Alishar and his summons. All ground loot is yours. Choose your treasure box afterwards, then speak to the Violet Balloon to leave.";
   default->null;};if(text!=null)say(actors.getFirst().user,text);
  }
  private boolean gate(String key){return value(instance,key).equals("1");}
  private void waitForLeader(Actor a,long now){
-  if(clears.add(a.fieldId))leader.write(WvsContext.scriptProgressMessage("LPQ: This stage is clear. Lead us through the door when ready."));
   // Stage doors transfer the whole party; bots must not advance a human leader prematurely.
  }
  private void boxes(Actor a,long now){
@@ -134,18 +139,44 @@ public final class LpqRun {
    if(ready){mathReady=true;say(a.user,"The answer is "+digits+". We are on its digits; please ask the Blue Balloon to check.");}}
  }
  private void boss(Actor a,long now){
-  if(!gate("boss_defeated")){fight(a,now);return;}a.target=-1;var rewards=instance.getRewards().orElseThrow();
+  if(!gate("boss_defeated")){fight(a,now);return;}a.target=-1;if(LudibriumPQ.isBossLab(a.user.getField()))return;var rewards=instance.getRewards().orElseThrow();
   if(rewards.selectedBox(a.user.getCharacterId())<0){for(int box=0;box<6;box++)if(!rewards.isTaken(box)){PqRewardHandler.select(a.user,new NioBufferInPacket(new byte[]{(byte)box}));break;}}
   else if(!rewards.hasClaimed(a.user.getCharacterId())){PqRewardHandler.claim(a.user,new NioBufferInPacket(new byte[0]));a.nextAction=now+5000;}
   else if(leader.getFieldId()==LudibriumPQ.EXIT||leader.getFieldId()==LudibriumPQ.LOBBY)talk(a,2040044,now);
  }
  private void fight(Actor a,long now){
   var mobs=new ArrayList<Mob>();a.user.getField().getMobPool().forEach(m->{if(m.getHp()>0)mobs.add(m);});mobs.sort(Comparator.comparingDouble(m->distance(a.user,m.getX(),m.getY())));
-  for(var mob:mobs){if(CrewActions.attack(a.user,mob,a.role)){a.target=mob.getId();a.nextAction=now+1000;return;}
+  final int skill = a.fieldId >= 922010401 && a.fieldId <= 922010405 ? 0 : LpqCrewPreparation.combatSkill(a.role);
+  for(var mob:mobs){
+   if ((skill != 0 && a.user.getSkillLevel(skill) > 0
+           && CrewActions.skillAttack(a.user, mob, a.role, skill, target -> true))
+           || CrewActions.attack(a.user,mob,a.role)) {a.target=mob.getId();a.nextAction=now+1000;return;}
    var graph=KpqRun.navigation(a.user);int range=a.role==KpqCrewPreparation.Role.SWORD?65:190;
-   int node=best(graph,p->p.motion()==CrewNavigation.Motion.WALK&&Math.abs(p.y()-mob.getY())<=35&&Math.abs(p.x()-mob.getX())<=range&&Math.abs(p.x()-mob.getX())>=35,a.user.getX(),a.user.getY());
-   if(node<0)node=graph.groundNode(mob.getX(),mob.getY()).orElse(-1);if(node>=0&&move(a,node)){a.target=mob.getId();return;}
+   if (a.fieldId == LudibriumPQ.STAGE_1) {
+    // The closest attack point can be on the wrong ledge. Try the real approach
+    // rather than picking that same unreachable point on every crew tick.
+    for (int node : ratApproaches(graph, a.user, mob, range)) {
+     if (move(a,node)){a.target=mob.getId();return;}
+    }
+   } else {
+    int node=best(graph,p->p.motion()==CrewNavigation.Motion.WALK&&Math.abs(p.y()-mob.getY())<=35&&Math.abs(p.x()-mob.getX())<=range&&Math.abs(p.x()-mob.getX())>=35,a.user.getX(),a.user.getY());
+    if(node<0)node=graph.groundNode(mob.getX(),mob.getY()).orElse(-1);
+    if(node>=0&&move(a,node)){a.target=mob.getId();return;}
+   }
   }
+ }
+ static List<Integer> ratApproaches(CrewNavigation graph,User user,Mob mob,int range) {
+  var points=graph.points();
+  var candidates=new ArrayList<Integer>();
+  for(int n=0;n<points.size();n++) {
+   var p=points.get(n);
+   int dx=Math.abs(p.x()-mob.getX());
+   if(p.motion()==CrewNavigation.Motion.WALK && Math.abs(p.y()-mob.getY())<=35 && dx>=35 && dx<=range)
+    candidates.add(n);
+  }
+  candidates.sort(Comparator.comparingDouble(n->distance(user,points.get(n).x(),points.get(n).y())));
+  graph.groundNode(mob.getX(),mob.getY()).ifPresent(n->{if(!candidates.contains(n))candidates.add(n);});
+  return candidates;
  }
  private boolean portal(Actor a,String name,long now){var p=a.user.getField().getPortalByName(name).orElseThrow();if(CrewActions.portal(a.user,name)){a.nextAction=now+1000;a.target=-1;return true;}go(a,p.getX(),p.getY());return false;}
  private void talk(Actor a,int npc,long now){if(CrewActions.talk(a.user,npc)){a.nextAction=now+1000;return;}int node=KpqRun.npcApproach(a.user,npc);if(node>=0)move(a,node);}
@@ -160,6 +191,6 @@ public final class LpqRun {
    });
   });
   return !a.movement.isDone()||a.movement.getNow(false);}
- private static void say(User u,String text){u.getField().broadcastPacket(UserPacket.userChat(u,ChatType.NORMAL,text,false));}
+ private static void say(User u,String text){CrewActions.sayToParty(u, text);}
  public String status(){return actors.stream().map(a->a.user.getCharacterName()+" map="+a.user.getFieldId()+" pos="+a.user.getX()+","+a.user.getY()+" hp="+a.user.getHp()+" mp="+a.user.getMp()+" target="+a.target+" moving="+!a.movement.isDone()+" goal="+a.goal+" room="+a.room).reduce((a,b)->a+"\n"+b).orElse("");}
 }

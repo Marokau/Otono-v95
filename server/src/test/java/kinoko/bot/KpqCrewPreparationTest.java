@@ -60,6 +60,47 @@ class KpqCrewPreparationTest {
         assertFalse(normal.isAutomated());assertTrue(bot.isAutomated());
         normal.getChannel().close();bot.getChannel().close();
     }
+    @Test void kerningUsesSharedRecoveryMagicGuardAndDeathHandling() {
+        var instance=new kinoko.server.field.Instance(1,kinoko.script.party.KerningPQ.LOBBY,null,java.time.Instant.now().plusSeconds(600));
+        instance.setVariable("kpq","1");
+        var storage=kinoko.server.field.InstanceFieldStorage.from(instance,java.util.List.of());
+        var field=new kinoko.world.field.Field(storage,MapProvider.getMapInfo(kinoko.script.party.KerningPQ.EXIT).orElseThrow());
+        var leaderChannel=new CrewChannel(null);
+        var mageChannel=new CrewChannel(null);
+        try {
+            var leaderClient=new Client(null,leaderChannel,false);
+            var mageClient=new Client(null,mageChannel,true);
+            var role=KpqCrewPreparation.Role.MAGE;
+            var leader=new User(leaderClient,KpqCrewPreparation.create(1,876521,"KpqTestLead",role));
+            var mage=new User(mageClient,KpqCrewPreparation.create(2,876522,"KpqTestMage",role));
+            leaderClient.setUser(leader);mageClient.setUser(mage);
+            leader.setField(field);mage.setField(field);
+            leader.setPartyInfo(new kinoko.world.user.PartyInfo(7,0,true));
+            mage.setPartyInfo(new kinoko.world.user.PartyInfo(7,1,false));
+            field.getUserPool().addUser(leader);field.getUserPool().addUser(mage);
+            KpqCrewPreparation.equip(mage,role);
+            assertTrue(mage.getSkillLevel(2001002)>0);
+            var run=new KpqRun(leader,java.util.List.of(new KpqRun.Member(mage,role)));
+            long now=System.currentTimeMillis()+3000;
+            mage.setMp(1);
+            int potions=mage.getInventoryManager().getItemCount(KpqCrewPreparation.GINGER_ALE);
+            run.update(now);
+            assertEquals(potions-1,mage.getInventoryManager().getItemCount(KpqCrewPreparation.GINGER_ALE));
+            assertTrue(mage.getMp()>1);
+            run.update(now+2000);
+            assertTrue(mage.getSecondaryStat().hasOption(kinoko.world.user.stat.CharacterTemporaryStat.MagicGuard));
+            mage.getCharacterStat().setHp(0);
+            run.update(now+2500);
+            assertEquals(CrewLifePose.DEAD_STANCE,mage.getMoveAction()&~1);
+            run.update(now+3000);
+            assertEquals(0,mage.getHp(),"A fallen KPQ companion never gets back up on its own");
+        } finally {
+            field.getFieldEventFuture().cancel(true);
+            leaderChannel.finishAndReleaseAll();
+            mageChannel.finishAndReleaseAll();
+        }
+    }
+
     @Test void onlyDedicatedCrewAccountNamesCanBeReused() {
         assertTrue(KpqCrewService.ownsCrewAccount("otono_kpq_2_sword",KpqCrewPreparation.Role.SWORD));
         assertTrue(KpqCrewService.ownsCrewAccount("otono_kpq_sword_1",KpqCrewPreparation.Role.SWORD));

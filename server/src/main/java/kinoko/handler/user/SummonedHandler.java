@@ -138,7 +138,7 @@ public final class SummonedHandler {
             SkillProcessor.processAttack(user, mob, attack, ai.delay);
             // Process damage
             final int totalDamage = Arrays.stream(ai.damage).sum();
-            mob.damage(user, totalDamage, ai.delay);
+            mob.damage(user, totalDamage, ai.delay, Mob.DamageSource.SUMMON);
         }
 
         if (actionType == SummonedActionType.DIE) {

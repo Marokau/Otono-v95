@@ -89,7 +89,21 @@ public final class MobHandler {
         inPacket.decodeInt(); // dwHackedCodeCRC
 
         final MovePath movePath = MovePath.decode(inPacket);
+        if (mob.getTemplateId() == 9300003 && kinoko.bot.KpqBossLab.usesNativeController(kinoko.bot.KpqBossLab.mode(field))) {
+            final var line = new StringBuilder("lab-native:");
+            line.append(actionAndDir & 0xFF).append(':').append(actionMask & 0xFF).append(':')
+                    .append(movePath.getX()).append(',').append(movePath.getY()).append(',')
+                    .append(movePath.getVx()).append(',').append(movePath.getVy());
+            for (var e : movePath.getElems()) {
+                line.append('|').append(e.getAttr()).append(',').append(e.getMoveAction() & 0xFF)
+                        .append(',').append(e.getElapse()).append(',').append(e.getX()).append(',').append(e.getY())
+                        .append(',').append(e.getVx()).append(',').append(e.getVy()).append(',').append(e.getFh());
+            }
+            mob.traceKingSlime(line.toString());
+        }
+        final int pixieFromX = mob.getX(), pixieFromY = mob.getY();
         movePath.applyTo(mob);
+        mob.tracePapaPixie("client-move", actionAndDir & 255, pixieFromX, pixieFromY);
 
         inPacket.decodeByte(); // this->bChasing
         inPacket.decodeByte(); // pTarget != 0
@@ -109,8 +123,16 @@ public final class MobHandler {
 
         // Update client
         final boolean nextAttackPossible = (mai.actionMask & 0x1) != 0;
-        final Optional<MobSkill> nextSkillResult = nextAttackPossible ? mob.getNextSkill() : Optional.empty();
-        user.write(MobPacket.mobCtrlAck(mob, mobCtrlSn, nextAttackPossible, nextSkillResult.orElse(null)));
+        final boolean nativeOffer = !nextAttackPossible && mob.allowsKingSlimeNativeOffer();
+        final Optional<MobSkill> nextSkillResult = nextAttackPossible || nativeOffer ? mob.getNextSkill() : Optional.empty();
+        if (nativeOffer && nextSkillResult.isPresent()) mob.traceKingSlime("lab-nativeoffer");
+        mob.traceKingSlimeOffer(nextSkillResult.orElse(null));
+        final boolean normalAck = nextAttackPossible || (nativeOffer && nextSkillResult.isPresent());
+        final boolean quake = mai.isAttack && (mai.actionAndDir >> 1) == MobActionType.ATTACK1.getValue();
+        final boolean attackAck = kinoko.bot.KpqKingSlime.usesNativeCrew(mob)
+                ? kinoko.bot.KpqKingSlime.attackAck(mob, user, quake, normalAck, nextSkillResult.isPresent())
+                : kinoko.bot.KpqBossLab.probeAttackAck(mob, user, quake, normalAck, nextSkillResult.isPresent());
+        user.write(MobPacket.mobCtrlAck(mob, mobCtrlSn, attackAck, nextSkillResult.orElse(null)));
         field.broadcastPacket(MobPacket.mobMove(mob, mai, movePath), user);
     }
 
@@ -167,7 +189,7 @@ public final class MobHandler {
 
         // Apply damage
         final int damage = calcMobDamage(attackerMob.getTemplate(), targetMob.getTemplate());
-        targetMob.updateHp(targetMob.getHp() - damage);
+        targetMob.updateHp(Math.max(0, targetMob.getHp() - damage));
         field.broadcastPacket(MobPacket.mobDamaged(targetMob, damage));
         if (targetMob.getHp() > 0) {
             targetMob.resetDropItemPeriod();
@@ -249,11 +271,25 @@ public final class MobHandler {
     }
 
     public static void handleAutomatedMove(Mob mob, MobAttackInfo attack, MovePath path) {
+        final int pixieFromX = mob.getX(), pixieFromY = mob.getY();
         path.applyTo(mob);
+        mob.tracePapaPixie("crew-move", attack.actionAndDir & 255, pixieFromX, pixieFromY);
         handleMobAttack(mob, attack);
         kinoko.bot.CrewEncounters.observeAttack(mob, attack);
         mob.getField().broadcastPacket(MobPacket.mobMove(mob, attack, path));
     }
+    private static final org.apache.logging.log4j.Logger ALISHAR_TRACE =
+            org.apache.logging.log4j.LogManager.getLogger("otono.lpq.trace");
+
+    private static void traceAlishar(Mob mob, String action) {
+        if (!mob.isLpqAlishar()) return;
+        var controller = mob.getController();
+        ALISHAR_TRACE.info("instance={} mob={} driver={} hp={} action={}",
+                ((kinoko.server.field.InstanceFieldStorage) mob.getField().getFieldStorage()).getInstance().getInstanceId(),
+                mob.getId(), controller == null ? "none" : controller.isAutomated() ? "crew" : "client",
+                mob.getHp(), action);
+    }
+
     private static void handleMobAttack(Mob mob, MobAttackInfo mai) {
         final int action = mai.actionAndDir >> 1;
         mai.isAttack = action >= MobActionType.ATTACK1.getValue() && action <= MobActionType.ATTACKF.getValue();
@@ -266,7 +302,9 @@ public final class MobHandler {
                 return;
             }
             final MobAttack mobAttack = mobAttackResult.get();
+            if (attackIndex == 0) mob.traceKingSlime("earthquake");
             log.debug("{} : Using mob attack index {}", mob, attackIndex);
+            traceAlishar(mob, "attack " + attackIndex);
             mob.setMp(Math.max(mob.getMp() - mobAttack.getConMp(), 0));
         } else if (mai.isSkill) {
             final int skillId = mai.targetInfo & 0xFF;
@@ -296,7 +334,9 @@ public final class MobHandler {
                 return;
             }
 
+            if (skillId == 200) mob.traceKingSlime("summon-cast");
             log.debug("{} : Using mob skill ({}, {})", mob, skillId, slv);
+            traceAlishar(mob, "skill " + skillId + "/" + slv);
             final Instant now = Instant.now();
             mob.setMp(Math.max(mob.getMp() - si.getValue(SkillStat.mpCon, slv), 0));
             mob.setNextSkillUse(now.plus(GameConstants.MOB_SKILL_COOLTIME, ChronoUnit.SECONDS));
@@ -425,6 +465,7 @@ public final class MobHandler {
                     log.error("{} : Could not find any footholds for summon skill ({}, {})", mob, mobSkill.getSkillId(), mobSkill.getSkillLevel());
                     return true;
                 }
+                int spawned = 0;
                 for (int summonId : summonInfo.getSummons()) {
                     if (field.getMobPool().getCount() >= 50) {
                         break;
@@ -451,7 +492,9 @@ public final class MobHandler {
                     );
                     summon.setSummonType(si.getValue(SkillStat.summonEffect, slv));
                     field.getMobPool().addMob(summon);
+                    spawned++;
                 }
+                mob.traceKingSlime("summon-spawned:" + spawned);
             }
             default -> {
                 log.error("Unhandled mob skill type {}", skillType);
